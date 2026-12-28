@@ -1,0 +1,2634 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Συγχώνευση Μονοδιάστατων Πινάκων</title>
+<style>
+  :root {
+    --bg-color: #f8fafc;
+    --text-color: #1e293b;
+    --panel-bg: #ffffff;
+    --highlight-line: #fde047;
+    --col-a: #3b82f6;
+    --col-b: #10b981;
+    --col-c: #f59e0b;
+    --border-color: #cbd5e1;
+    --ptr-i: #ef4444;
+    --ptr-j: #059669;
+    --ptr-k: #7c3aed;
+    --ptr-l: #0284c7;
+    --code-kw: #0000CD;
+    --code-sym: #FF0000;
+    --code-var: #000000;
+    --code-num: #008000;
+    --code-com: #64748b;
+    --code-font-size: 0.9rem;
+    --ex-font-size: clamp(0.9rem, 1.38vw, 1.12rem);
+    --ex-line-height: 1.4;
+    --ex-scenario-font-size: clamp(0.81rem, 1.08vw, 0.99rem);
+    --scenario-font-size: 0.92rem;
+    --code-col-width: clamp(340px, 33vw, 490px);
+    --table-col-width: clamp(195px, 17.5vw, 250px);
+    --cell-size: clamp(44px, 4.4vw, 60px);
+    --table-font-size: 0.72rem;
+    --table-cell-pad-x: 4px;
+    --print-scale: 1;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: var(--bg-color);
+    color: var(--text-color);
+    font-family: "Segoe UI", Tahoma, sans-serif;
+  }
+
+  .app-root {
+    width: 100%;
+    height: 100dvh;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  header {
+    background: var(--panel-bg);
+    border-bottom: 1px solid var(--border-color);
+    padding: 5px 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 6px;
+    z-index: 100;
+    width: 100%;
+    flex-shrink: 0;
+  }
+
+  .header-title { flex-shrink: 0; }
+  .header-title h1 {
+    margin: 0;
+    font-size: clamp(0.86rem, 1.05vw, 1.05rem);
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .controls-area {
+    display: flex;
+    gap: 3px;
+    align-items: center;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    flex: 1;
+    min-width: 0;
+  }
+
+  @media (max-width: 1120px) {
+    header { flex-wrap: wrap; }
+    .controls-area { flex-wrap: wrap; }
+  }
+
+  button {
+    padding: 3px 6px;
+    border: 1px solid var(--border-color);
+    border-radius: 5px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.74rem;
+    background: var(--panel-bg);
+    color: var(--text-color);
+    transition: all 0.14s ease;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    line-height: 1.1;
+  }
+  button.primary { background: var(--col-a); color: #fff; border: none; padding: 4px 8px; }
+  button.accent { background: #eef2ff; border-color: #93c5fd; color: #1d4ed8; }
+  button:hover:not(:disabled) { filter: brightness(0.97); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; pointer-events: none; }
+
+  .step-btn { padding: 3px 7px; font-size: 0.84rem; }
+  .code-zoom-btn { padding: 2px 5px; font-size: 0.82rem; font-weight: 800; }
+  .code-zoom-reset { padding: 2px 4px; min-width: 42px; font-size: 0.72rem; font-family: monospace; }
+  .icon-only-btn {
+    padding: 3px 7px;
+    min-width: 30px;
+    height: 24px;
+    color: #1e293b;
+  }
+  .icon-only-btn svg, .table-mode-btn svg {
+    width: 15px;
+    height: 15px;
+    display: block;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .slider-container {
+    display: inline-flex;
+    align-items: center;
+    align-self: center;
+    gap: 5px;
+    font-size: 0.73rem;
+    line-height: 1;
+    color: #475569;
+    white-space: nowrap;
+  }
+  .slider-container.disabled {
+    opacity: 0.45;
+    pointer-events: none;
+  }
+  .slider-container span {
+    display: inline-flex;
+    align-items: center;
+    line-height: 1;
+    transform: translateY(-0.5px);
+  }
+  .slider-container input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    display: block;
+    width: clamp(92px, 9.5vw, 150px);
+    height: 4px;
+    border-radius: 999px;
+    background: #cbd5e1;
+    margin: 0;
+    cursor: pointer;
+    outline: none;
+  }
+  .slider-container input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--col-a);
+    border: 1.5px solid #fff;
+    box-shadow: 0 0 0 1px var(--col-a);
+    cursor: pointer;
+  }
+  .slider-container input[type="range"]::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--col-a);
+    border: 1.5px solid #fff;
+    box-shadow: 0 0 0 1px var(--col-a);
+    cursor: pointer;
+  }
+
+  .main-container {
+    position: relative;
+    flex: 1;
+    width: 100%;
+    padding: 8px;
+    display: grid;
+    grid-template-columns: var(--code-col-width) 7px minmax(160px, 1fr) 7px var(--table-col-width);
+    gap: 0;
+    align-items: stretch;
+    min-height: 0;
+  }
+  .main-container.code-hidden {
+    grid-template-columns: minmax(160px, 1fr) 7px var(--table-col-width);
+  }
+  .main-container.full-table-mode {
+    grid-template-columns: var(--code-col-width) 7px minmax(0, 1fr) 7px minmax(0, 1fr);
+  }
+  .main-container.code-hidden.full-table-mode {
+    grid-template-columns: minmax(0, 1fr) 7px minmax(0, 1fr);
+  }
+  .main-container.table-minimized {
+    grid-template-columns: minmax(220px, 1fr) 7px minmax(220px, 1fr) 7px 46px;
+  }
+  .main-container.code-hidden.table-minimized {
+    grid-template-columns: minmax(220px, 1fr) 7px 46px;
+  }
+
+  /* Πλήρης οθόνη για την καρτέλα Ασκήσεις */
+  .main-container.exercise-fullscreen {
+    grid-template-columns: 1fr;
+    padding: clamp(4px, 0.7vh, 8px) clamp(6px, 1.2vw, 12px);
+  }
+  .main-container.exercise-fullscreen .resizer,
+  .main-container.exercise-fullscreen .col-viz,
+  .main-container.exercise-fullscreen .col-output,
+  .main-container.exercise-fullscreen .scenario-overlay {
+    display: none !important;
+  }
+  .main-container.exercise-fullscreen .col-code {
+    width: 100%;
+    max-width: min(1160px, 98.5vw);
+    margin: 0 auto;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+  }
+  .main-container.exercise-fullscreen .tabs .tab {
+    font-size: clamp(0.72rem, 1.15vh, 0.9rem);
+    padding: clamp(4px, 0.65vh, 6px) 8px;
+  }
+  .main-container.exercise-fullscreen .exercise-toolbar {
+    margin: clamp(3px, 0.45vh, 5px) clamp(8px, 1.2vw, 14px) 2px;
+    padding: clamp(3px, 0.45vh, 5px) 10px;
+  }
+  .main-container.exercise-fullscreen .exercise-toolbar button {
+    font-size: clamp(0.76rem, 1.1vh, 0.88rem);
+    padding: clamp(3px, 0.5vh, 5px) 12px;
+  }
+  .main-container.exercise-fullscreen .scenario-box {
+    margin: clamp(3px, 0.45vh, 6px) clamp(8px, 1.2vw, 14px) clamp(3px, 0.5vh, 6px);
+    padding: clamp(6px, 0.85vh, 10px) clamp(10px, 1.3vw, 16px);
+    font-size: var(--ex-scenario-font-size);
+    font-weight: 500;
+    line-height: 1.38;
+  }
+  .main-container.exercise-fullscreen .scenario-title {
+    display: none;
+  }
+  .main-container.exercise-fullscreen .code-content {
+    padding: clamp(8px, 1.2vh, 16px) clamp(14px, 2.2vw, 28px);
+    font-size: var(--ex-font-size);
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+  }
+  .main-container.exercise-fullscreen .ex-code-line {
+    line-height: var(--ex-line-height);
+  }
+  .main-container.exercise-fullscreen .blank-input {
+    padding: 0 4px;
+    font-size: 0.94em;
+  }
+  .main-container.exercise-fullscreen .exercise-score-box {
+    margin: 3px clamp(8px, 1.2vw, 14px) clamp(4px, 0.6vh, 7px);
+    padding: 5px 12px;
+    font-size: clamp(0.78rem, 1.15vh, 0.9rem);
+  }
+
+  .resizer {
+    cursor: col-resize;
+    background: transparent;
+    position: relative;
+    user-select: none;
+    touch-action: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .resizer::after {
+    content: "";
+    width: 3px;
+    height: 44px;
+    border-radius: 3px;
+    background: #cbd5e1;
+    transition: background 0.15s ease;
+  }
+  .resizer:hover::after,
+  .resizer.dragging::after { background: #3b82f6; }
+
+  @media (max-width: 960px) {
+    .main-container,
+    .main-container.code-hidden,
+    .main-container.full-table-mode,
+    .main-container.code-hidden.full-table-mode,
+    .main-container.table-minimized,
+    .main-container.code-hidden.table-minimized,
+    .main-container.exercise-fullscreen {
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+    .resizer { display: none; }
+  }
+
+  .col-code, .col-viz, .col-output {
+    background: var(--panel-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 7px;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .col-code.hidden,
+  .main-container.code-hidden .resizer-code { display: none; }
+
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    background: #f1f5f9;
+    border-bottom: 1px solid var(--border-color);
+    padding: 3px 3px 0;
+    gap: 2px;
+    row-gap: 2px;
+    flex-shrink: 0;
+    overflow: visible;
+  }
+  .tab {
+    flex: 1 0 auto;
+    padding: 5px 5px;
+    font-size: clamp(0.68rem, 0.8vw, 0.78rem);
+    letter-spacing: -0.015em;
+    border-radius: 5px 5px 0 0;
+    border: 1px solid transparent;
+    border-bottom: 2px solid transparent;
+    color: #475569;
+    font-weight: 700;
+    background: transparent;
+    white-space: nowrap;
+  }
+  .tab.active {
+    background: #fff;
+    border-left-color: #cbd5e1;
+    border-right-color: #cbd5e1;
+    border-bottom-color: #fff;
+    margin-bottom: -1px;
+  }
+  .tab.active[data-mode="1"] { border-top: 2px solid #2563eb; color: #1d4ed8; }
+  .tab.active[data-mode="2"] { border-top: 2px solid #059669; color: #047857; }
+  .tab.active[data-mode="3"] { border-top: 2px solid #7c3aed; color: #6d28d9; }
+  .tab.active[data-mode="4"] { border-top: 2px solid #f59e0b; color: #d97706; }
+
+  .scenario-box {
+    margin: 5px 6px 3px;
+    padding: 6px 8px;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-left: 3px solid #2563eb;
+    border-radius: 4px;
+    font-size: 0.84rem;
+    line-height: 1.3;
+    color: #1e3a8a;
+    flex-shrink: 0;
+    transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+  }
+  .scenario-title {
+    font-size: 0.78rem;
+    font-weight: 800;
+    color: #1d4ed8;
+    margin-bottom: 2px;
+    transition: color 0.16s ease;
+  }
+
+  /* Εργαλειοθήκη και στοιχεία ασκήσεων */
+  .exercise-toolbar {
+    display: none;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 5px;
+    margin: 4px 6px 3px;
+    padding: 5px 7px;
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    border-radius: 5px;
+    flex-shrink: 0;
+  }
+  .exercise-toolbar.visible { display: flex; }
+  .ex-actions {
+    display: inline-flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    width: 100%;
+    justify-content: center;
+  }
+  .btn-ex-check { background: #10b981; color: #fff; border: none; padding: 4px 8px; }
+  .btn-ex-new { background: #fef3c7; border-color: #fbbf24; color: #b45309; }
+  .btn-ex-solve { background: #f1f5f9; border-color: #cbd5e1; color: #475569; }
+  .blank-input {
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 0.94em;
+    font-weight: 700;
+    color: #1e293b;
+    background: #fffbeb;
+    border: 1.5px solid #f59e0b;
+    border-radius: 4px;
+    padding: 1px 5px;
+    margin: 0 2px;
+    text-align: center;
+    outline: none;
+    vertical-align: baseline;
+    transition: all 0.15s ease;
+  }
+  .blank-input:focus {
+    border-color: #2563eb;
+    background: #eff6ff;
+    box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+  }
+  .blank-input.correct { background: #dcfce7; border-color: #16a34a; color: #15803d; }
+  .blank-input.wrong { background: #fee2e2; border-color: #dc2626; color: #b91c1c; }
+  .blank-hint {
+    font-size: 0.78em;
+    font-weight: 800;
+    color: #15803d;
+    background: #dcfce7;
+    border: 1px solid #86efac;
+    border-radius: 3px;
+    padding: 0 4px;
+    margin-left: 3px;
+  }
+  .exercise-score-box {
+    display: none;
+    margin: 4px 6px 6px;
+    padding: 7px 10px;
+    border-radius: 5px;
+    font-size: 0.81rem;
+    font-weight: 700;
+    line-height: 1.35;
+    flex-shrink: 0;
+  }
+  .exercise-score-box.visible { display: block; }
+  .exercise-score-box.score-perfect { background: #dcfce7; border: 1px solid #86efac; border-left: 4px solid #16a34a; color: #14532d; }
+  .exercise-score-box.score-mid { background: #fef9c3; border: 1px solid #fde047; border-left: 4px solid #eab308; color: #713f12; }
+  .exercise-score-box.score-low { background: #fee2e2; border: 1px solid #fca5a5; border-left: 4px solid #dc2626; color: #7f1d1d; }
+  .ex-code-line { line-height: var(--ex-line-height); }
+
+  .hidden-scenario-banner {
+    display: none;
+    padding: 6px 12px;
+    margin-bottom: 4px;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-left: 4px solid #2563eb;
+    border-radius: 5px;
+    font-size: var(--scenario-font-size);
+    line-height: 1.25;
+    color: #1e3a8a;
+    flex-shrink: 0;
+    transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+  }
+  .hidden-scenario-title { text-align: center; font-weight: 800; margin-bottom: 2px; }
+  .main-container.code-hidden .hidden-scenario-banner { display: block; }
+  .main-container.code-hidden .narrative { display: none; }
+  .main-container.code-hidden.has-step-msg .narrative { display: flex; }
+
+  .code-content {
+    flex: 1;
+    overflow: auto;
+    padding: 6px 8px;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: var(--code-font-size);
+    white-space: pre;
+    border-top: 1px solid #e2e8f0;
+    min-height: 0;
+  }
+  .code-line { padding: 0 5px; border-radius: 3px; line-height: 1.36; }
+  .code-line.active { background: var(--highlight-line); font-weight: bold; }
+  .kw { color: var(--code-kw); font-weight: bold; }
+  .sym { color: var(--code-sym); font-weight: bold; }
+  .var { color: var(--code-var); }
+  .num { color: var(--code-num); font-weight: bold; }
+  .com { color: var(--code-com); font-style: italic; }
+
+  .col-viz { padding: 4px 8px 6px; }
+  .narrative {
+    padding: 5px 10px;
+    margin-bottom: 4px;
+    background: rgba(59, 130, 246, 0.08);
+    border-left: 4px solid var(--col-a);
+    border-radius: 4px;
+    font-size: clamp(0.8rem, 0.92vw, 0.9rem);
+    font-style: italic;
+    flex-shrink: 0;
+  }
+
+  .arrays-wrapper {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    width: 100%;
+    overflow: auto;
+    padding: 10px 6px 6px;
+    gap: 14px;
+    min-height: 0;
+  }
+  .arrays-wrapper.vertical {
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 18px;
+    padding: 8px 8px;
+  }
+
+  .arrays-top-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 16px;
+    width: 100%;
+  }
+  .arrays-wrapper.vertical .arrays-top-row {
+    flex-direction: row;
+    width: auto;
+    gap: 14px;
+  }
+
+  .array-block {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: fit-content;
+  }
+  .array-header {
+    order: 2;
+    width: 100%;
+    text-align: center;
+    font-weight: 700;
+    font-size: clamp(0.75rem, calc(var(--cell-size) * 0.24), 0.94rem);
+    margin-top: 6px;
+    color: #0f172a;
+    white-space: nowrap;
+  }
+  .main-container.full-table-mode .array-header {
+    white-space: normal;
+    line-height: 1.15;
+  }
+  .scan-hint {
+    font-weight: 600;
+    font-size: 0.85em;
+    color: #475569;
+    margin-left: 3px;
+  }
+  .array-stage {
+    order: 1;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .arrays-wrapper.vertical .array-block {
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .arrays-wrapper.vertical .array-header {
+    order: 1;
+    width: 100%;
+    text-align: center;
+    margin-top: 0;
+    margin-bottom: 2px;
+    writing-mode: horizontal-tb;
+    transform: none;
+  }
+  .arrays-wrapper.vertical .array-stage {
+    order: 2;
+    flex-direction: row;
+    align-items: flex-start;
+  }
+
+  .pointer-track-top {
+    position: relative;
+    width: 100%;
+    height: 32px;
+    margin-bottom: 24px;
+    pointer-events: none;
+    overflow: visible;
+  }
+  .cells-stack { display: flex; flex-direction: row; gap: 4px; }
+
+  .arrays-wrapper.vertical .pointer-track-top {
+    width: 44px;
+    margin: 0 24px 0 0;
+    flex-shrink: 0;
+  }
+  .arrays-wrapper.vertical .cells-stack { flex-direction: column; gap: 6px; }
+
+  .cell-wrapper {
+    position: relative;
+    width: var(--cell-size);
+    height: calc(var(--cell-size) * 0.92);
+    min-width: 22px;
+    min-height: 22px;
+    flex-shrink: 0;
+  }
+  .arrays-wrapper.vertical .cell-wrapper { width: 52px; height: 30px; }
+
+  .cell {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    border-radius: 6px;
+    font-size: clamp(0.72rem, calc(var(--cell-size) * 0.32), 1.08rem);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: #fff;
+    box-shadow: 0 2px 4px rgba(15, 23, 42, 0.12);
+    transition: all 0.2s ease;
+  }
+  .cell.A { background: linear-gradient(180deg, #4b89f5 0%, #2563eb 100%); }
+  .cell.B { background: linear-gradient(180deg, #22c58b 0%, #059669 100%); }
+  .cell.Γ { background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%); }
+  .cell.Γ.sorted { background: linear-gradient(180deg, #10b981 0%, #047857 100%); }
+  .cell.empty {
+    border: 2px dashed #94a3b8;
+    color: #94a3b8;
+    background: #f1f5f9;
+    box-shadow: none;
+  }
+  .cell.consumed { opacity: 0.38; filter: grayscale(0.45); }
+
+  .cell-idx {
+    position: absolute;
+    left: 0;
+    top: -15px;
+    width: 100%;
+    text-align: center;
+    font-size: clamp(0.68rem, calc(var(--cell-size) * 0.22), 0.8rem);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: #334155;
+    line-height: 1;
+    z-index: 2;
+    pointer-events: none;
+  }
+  .arrays-wrapper.vertical .cell-idx {
+    left: -21px;
+    top: 8px;
+    width: 16px;
+    text-align: right;
+  }
+  .comparing {
+    transform: scale(1.06);
+    z-index: 10;
+    box-shadow: 0 0 10px #ef4444;
+    border: 2px solid #fef08a !important;
+  }
+
+  .comp-pointer {
+    position: absolute;
+    top: 0;
+    width: var(--cell-size);
+    min-width: 22px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 1px;
+    opacity: 0;
+    z-index: 8;
+    transition: left 0.22s ease, top 0.22s ease, transform 0.22s ease;
+    white-space: nowrap;
+  }
+  .comp-pointer.visible { opacity: 1; }
+  .ptr-symbol {
+    font-size: 0;
+    line-height: 0.95;
+    text-shadow: 0 1px 0 #ffffff;
+  }
+  .ptr-label {
+    font-size: clamp(0.76rem, calc(var(--cell-size) * 0.26), 0.9rem);
+    font-weight: 800;
+    font-family: Consolas, monospace;
+    line-height: 1.05;
+    padding: 0 3px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.92);
+  }
+  .ptr-i .ptr-label, .ptr-i .ptr-symbol { color: var(--ptr-i); }
+  .ptr-j .ptr-label, .ptr-j .ptr-symbol { color: var(--ptr-j); }
+  .ptr-k .ptr-label, .ptr-k .ptr-symbol { color: var(--ptr-k); }
+  .ptr-l .ptr-label, .ptr-l .ptr-symbol { color: var(--ptr-l); }
+  .pointer-track-top .comp-pointer .ptr-symbol::before {
+    content: "↓";
+    font-size: clamp(0.78rem, calc(var(--cell-size) * 0.26), 0.92rem);
+    font-weight: 900;
+  }
+
+  .arrays-wrapper.vertical .comp-pointer {
+    left: 0 !important;
+    height: 30px;
+    width: 44px;
+    flex-direction: row;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 2px;
+  }
+  .arrays-wrapper.vertical .comp-pointer .ptr-symbol::before {
+    content: "→";
+    font-size: 0.9rem;
+    font-weight: 900;
+  }
+
+  .legend-box {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    font-size: 0.76rem;
+    color: #475569;
+    padding-top: 4px;
+    border-top: 1px dashed #e2e8f0;
+    flex-shrink: 0;
+  }
+  .legend-item { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+
+  .output-header {
+    padding: 5px 6px;
+    background: #f1f5f9;
+    font-weight: bold;
+    border-bottom: 1px solid var(--border-color);
+    font-size: 0.82rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .table-mode-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
+  .table-mode-btn {
+    padding: 3px 5px;
+    border-radius: 4px;
+    min-width: 24px;
+    height: 22px;
+    color: #334155;
+  }
+  .table-mode-btn.active-mode {
+    background: #dbeafe;
+    border-color: #3b82f6;
+    color: #1d4ed8;
+  }
+  .main-container.table-minimized .output-header {
+    flex-direction: column;
+    padding: 6px 3px;
+  }
+  .main-container.table-minimized #valueTableTitle {
+    display: none;
+  }
+  .main-container.table-minimized .table-mode-group {
+    flex-direction: column;
+  }
+  .main-container.table-minimized .value-table-wrap {
+    display: none;
+  }
+
+  .value-table-wrap { padding: 4px; background: #fff; flex: 1; overflow: auto; min-height: 0; }
+  .value-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: auto;
+    font-family: Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--table-font-size);
+  }
+  .main-container.full-table-mode .value-table {
+    width: 100%;
+  }
+  .value-table th, .value-table td {
+    border: 1px solid #cbd5e1;
+    padding: 2px var(--table-cell-pad-x);
+    text-align: center;
+    height: 20px;
+    white-space: nowrap;
+  }
+  .main-container.full-table-mode .value-table th,
+  .main-container.full-table-mode .value-table td {
+    height: 22px;
+  }
+  .value-table th { position: sticky; top: 0; z-index: 2; background: #eef2ff; font-weight: 700; }
+  .value-table th.var-col-head { background: #f3e8ff; color: #5b21b6; min-width: 16px; }
+  .value-table td.var-cell { background: #faf5ff; color: #6d28d9; font-weight: 700; }
+  .value-table td.val-cell-A { background: #eff6ff; color: #1d4ed8; font-weight: 700; }
+  .value-table td.val-cell-B { background: #ecfdf5; color: #047857; font-weight: 700; }
+  .value-table td.val-cell-G { background: #fffbeb; color: #b45309; font-weight: 700; }
+  .value-table tr:last-child td.val-cell-A,
+  .value-table tr:last-child td.val-cell-B,
+  .value-table tr:last-child td.val-cell-G,
+  .value-table tr:last-child td.var-cell { background: #fef08a; color: #0f172a; font-weight: 800; }
+
+  .print-only-sheet { display: none; }
+  .print-measure-box {
+    position: fixed;
+    left: -9999px;
+    top: 0;
+    width: 198mm;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  @page {
+    size: A4 portrait;
+    margin: 5mm;
+  }
+
+  @media print {
+    html, body {
+      height: auto !important;
+      min-height: 0 !important;
+      overflow: visible !important;
+      background: #fff;
+      color: #0f172a;
+      print-color-adjust: exact;
+      -webkit-print-color-adjust: exact;
+    }
+    .app-root, header, .main-container, .print-measure-box { display: none !important; }
+    .print-only-sheet { display: block; width: 100%; }
+    .print-page {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      max-height: 280mm;
+      overflow: hidden;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .print-page.has-next-page {
+      page-break-after: always;
+      break-after: page;
+    }
+    .print-page-header {
+      border-bottom: 1.5px solid #1e293b;
+      padding-bottom: calc(2px * var(--print-scale));
+      margin-bottom: calc(4px * var(--print-scale));
+      flex-shrink: 0;
+    }
+    .print-doc-title {
+      margin: 0;
+      text-align: center;
+      font-size: calc(0.96rem * var(--print-scale));
+      font-weight: 700;
+      color: #0f172a;
+    }
+    .print-columns {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: calc(5px * var(--print-scale));
+      align-items: start;
+      min-height: 0;
+    }
+    .print-col {
+      display: flex;
+      flex-direction: column;
+      gap: calc(5px * var(--print-scale));
+      min-width: 0;
+    }
+    .print-solution-card {
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      padding: calc(4px * var(--print-scale)) calc(6px * var(--print-scale)) calc(5px * var(--print-scale));
+      break-inside: avoid;
+      page-break-inside: avoid;
+      background: #fff;
+      min-width: 0;
+    }
+    .print-solution-header {
+      font-weight: 800;
+      font-size: calc(0.84rem * var(--print-scale));
+      color: #1d4ed8;
+      padding-bottom: calc(2px * var(--print-scale));
+      margin-bottom: calc(3px * var(--print-scale));
+      border-bottom: 1px solid #cbd5e1;
+      line-height: 1.15;
+      overflow-wrap: anywhere;
+    }
+    .print-scenario {
+      background-color: #eceff4 !important;
+      print-color-adjust: exact;
+      -webkit-print-color-adjust: exact;
+      border: none;
+      border-left: 3px solid #334155;
+      border-radius: 0;
+      padding: calc(4px * var(--print-scale)) calc(6px * var(--print-scale));
+      margin-bottom: calc(4px * var(--print-scale));
+      font-family: Consolas, "Courier New", monospace;
+      font-size: calc(0.8rem * var(--print-scale));
+      line-height: 1.2;
+      color: #0f172a;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      hyphens: auto;
+    }
+    .print-scenario strong {
+      font-weight: 700;
+      color: #020617;
+    }
+    .print-code {
+      margin: 0;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: calc(0.8rem * var(--print-scale));
+      line-height: 1.2;
+      color: #0f172a;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      background-color: transparent !important;
+      padding: calc(2px * var(--print-scale)) calc(5px * var(--print-scale));
+      border: none;
+      border-radius: 0;
+    }
+    .print-blank {
+      display: inline-block;
+      min-width: calc(var(--bw, 5) * 0.72ch);
+      border-bottom: 1.4px solid #0f172a;
+      padding: 0 2px;
+      text-align: center;
+      font-weight: 700;
+      color: transparent;
+    }
+    .print-answer-key {
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      padding: 8px 10px;
+      background: #fff;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 0.82rem;
+      line-height: 1.38;
+      color: #0f172a;
+    }
+    .print-answer-key h3 {
+      margin: 0 0 6px;
+      font-family: "Segoe UI", Tahoma, sans-serif;
+      font-size: 0.94rem;
+      border-bottom: 1px solid #cbd5e1;
+      padding-bottom: 3px;
+    }
+    .print-answer-item {
+      margin-bottom: 4px;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .print-page-footer {
+      margin-top: 6px;
+      padding-top: 2px;
+      text-align: right;
+      font-size: 0.74rem;
+      color: #475569;
+      font-weight: 600;
+      flex-shrink: 0;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="app-root">
+  <header>
+    <div class="header-title"><h1>Συγχώνευση Μονοδιάστατων Πινάκων</h1></div>
+    <div class="controls-area">
+      <button type="button" class="code-zoom-btn" id="btnZoomMinus" onclick="changeFontSize(-0.08)">−</button>
+      <button type="button" class="code-zoom-reset" id="btnZoomReset" onclick="resetFontSize()">100%</button>
+      <button type="button" class="code-zoom-btn" id="btnZoomPlus" onclick="changeFontSize(0.08)">+</button>
+      <button type="button" id="btnOrient" onclick="toggleOrientation()">↕️ Κάθετα</button>
+      <button type="button" onclick="applyRandomOrderAndData()" id="btnData" class="accent">🎲 Νέα Δεδομένα</button>
+      <button type="button" id="btnReset" onclick="resetSim()">🔄 Αρχή</button>
+      <button type="button" onclick="play()" id="btnPlay" class="primary"><span>▶️</span><span>Αυτόματη Εκτέλεση</span></button>
+      <button type="button" onclick="stepBack(); this.blur();" id="btnPrev" class="step-btn" disabled>⏪</button>
+      <button type="button" onclick="step(); this.blur();" id="btnStep" class="step-btn">⏩</button>
+      <button type="button" class="icon-only-btn" onclick="toggleCode()" id="btnCode" title="Απόκρυψη Κώδικα" aria-label="Απόκρυψη Κώδικα"></button>
+      <div class="slider-container" id="speedSliderWrap">
+        <span>Ταχύτητα:</span>
+        <input type="range" min="50" max="1500" value="800" id="speedSlider" oninput="updateSpeed()">
+      </div>
+      <button type="button" class="icon-only-btn" onclick="printAllSolutions()" id="btnPrint" title="Εκτύπωση" aria-label="Εκτύπωση">
+        <svg viewBox="0 0 24 24"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="main-container" id="mainContainer">
+    <div class="col-code" id="codePanel">
+      <div class="tabs">
+        <button type="button" class="tab active" id="tab-1" data-mode="1" onclick="switchMode(1)">Σενάριο 1</button>
+        <button type="button" class="tab" id="tab-2" data-mode="2" onclick="switchMode(2)">Σενάριο 2</button>
+        <button type="button" class="tab" id="tab-3" data-mode="3" onclick="switchMode(3)">Σενάριο 3</button>
+        <button type="button" class="tab" id="tab-4" data-mode="4" onclick="switchMode(4)">4. Ασκήσεις</button>
+      </div>
+      <div class="exercise-toolbar" id="exerciseToolbar">
+        <div class="ex-actions">
+          <button type="button" class="btn-ex-new" onclick="createNewExercise()">🎲 Νέα Άσκηση</button>
+          <button type="button" class="btn-ex-check" onclick="checkExercise()">✔️ Έλεγχος</button>
+          <button type="button" class="btn-ex-solve" onclick="revealExerciseSolution()">👁️ Λύση</button>
+        </div>
+      </div>
+      <div class="scenario-box" id="scenarioBox">
+        <div class="scenario-title" id="scenarioTitle"></div>
+        <div id="scenarioText"></div>
+      </div>
+      <div class="code-content" id="codeContainer"></div>
+      <div class="exercise-score-box" id="exerciseScoreBox"></div>
+    </div>
+
+    <div class="resizer resizer-code" id="resizerCode" title="Σύρε για αλλαγή πλάτους κώδικα — Διπλό κλικ για επαναφορά"></div>
+
+    <div class="col-viz" id="vizPanel">
+      <div class="hidden-scenario-banner" id="hiddenScenarioBanner"></div>
+      <div class="narrative" id="narrativeBox">Πατήστε εκτέλεση...</div>
+      <div class="arrays-wrapper" id="arraysContainer"></div>
+      <div class="legend-box">
+        <span class="legend-item"><span class="legend-dot" style="background:#3b82f6;"></span>Πίνακας Α</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#10b981;"></span>Πίνακας Β</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#f59e0b;"></span>Πίνακας Γ (Συγχώνευση)</span>
+      </div>
+    </div>
+
+    <div class="resizer resizer-table" id="resizerTable" title="Σύρε αριστερά (αυτόματη σμίκρυνση πίνακα) ή δεξιά (μείωση στηλών) — Διπλό κλικ για επαναφορά"></div>
+
+    <div class="col-output" id="outputPanel">
+      <div class="output-header">
+        <span id="valueTableTitle">📊 Πίνακας Τιμών</span>
+        <div class="table-mode-group">
+          <button type="button" class="table-mode-btn" id="btnTableMin" onclick="setTableViewMode('min')" title="Ελάχιστος Πίνακας (2 ίσα παράθυρα)" aria-label="Ελάχιστος Πίνακας">
+            <svg viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          </button>
+          <button type="button" class="table-mode-btn active-mode" id="btnTableCompact" onclick="setTableViewMode('compact')" title="Συνοπτικός Πίνακας" aria-label="Συνοπτικός Πίνακας">
+            <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          </button>
+          <button type="button" class="table-mode-btn" id="btnTableFull" onclick="setTableViewMode('full')" title="Πλήρης Πίνακας (ίσο πλάτος μεσαίου & δεξιού)" aria-label="Πλήρης Πίνακας">
+            <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="8" y1="4" x2="8" y2="20"/><line x1="13" y1="4" x2="13" y2="20"/><line x1="18" y1="4" x2="18" y2="20"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="value-table-wrap" id="valueTableWrap"></div>
+    </div>
+  </div>
+</div>
+
+<div class="print-only-sheet" id="printSheet"></div>
+<div class="print-measure-box" id="printMeasureBox"></div>
+
+<script>
+const MODES = [1, 2, 3];
+const DEFAULT_CODE_FONT_REM = 0.9, BASE_SCENARIO_FONT_REM = 0.92;
+const DEFAULT_CODE_COL_WIDTH = "clamp(340px, 33vw, 490px)";
+const DEFAULT_TABLE_COL_WIDTH = "clamp(195px, 17.5vw, 250px)";
+const MODE_THEMES = {
+  1: { accent: "#2563eb", title: "#1d4ed8", text: "#1e3a8a", bg: "#eff6ff", border: "#bfdbfe", narrBg: "rgba(37, 99, 235, 0.08)" },
+  2: { accent: "#059669", title: "#047857", text: "#064e3b", bg: "#ecfdf5", border: "#a7f3d0", narrBg: "rgba(5, 150, 105, 0.08)" },
+  3: { accent: "#7c3aed", title: "#6d28d9", text: "#4c1d95", bg: "#f5f3ff", border: "#ddd6fe", narrBg: "rgba(124, 58, 237, 0.08)" },
+  4: { accent: "#f59e0b", title: "#b45309", text: "#92400e", bg: "#fffbeb", border: "#fde68a", narrBg: "rgba(245, 158, 11, 0.08)" }
+};
+const MODE_TITLES = {
+  1: "Συγχώνευση Αταξινόμητων Πινάκων",
+  2: "Συγχώνευση Ταξινόμητων Πινάκων (αν)",
+  3: "Συγχώνευση Ταξινόμητων Πινάκων (οσο)"
+};
+
+const PANELLADIKES_MERGE_THEMES = [
+  {
+    introUnsorted: "Δύο τμήματα Γ' Λυκείου διατηρούν τους βαθμούς πληροφορικής των μαθητών τους στους αταξινόμητους πίνακες Α",
+    introSorted: "Δύο τμήματα Γ' Λυκείου διατηρούν τις βαθμολογίες των μαθητών τους ταξινομημένες στους πίνακες Α",
+    arrB: "Β",
+    arrG: "Γ",
+    items: "μαθητών"
+  },
+  {
+    introUnsorted: "Δύο μετεωρολογικοί σταθμοί κατέγραψαν τις ημερήσιες μετρήσεις βροχόπτωσης στους αταξινόμητους πίνακες Α",
+    introSorted: "Δύο μετεωρολογικοί σταθμοί κατέγραψαν τις μετρήσεις θερμοκρασίας ταξινομημένες στους πίνακες Α",
+    arrB: "Β",
+    arrG: "Γ",
+    items: "μετρήσεων"
+  },
+  {
+    introUnsorted: "Δύο προκριματικές σειρές αγώνα κολύμβησης κατέγραψαν τους χρόνους των αθλητών στους αταξινόμητους πίνακες Α",
+    introSorted: "Δύο προκριματικές σειρές αγώνα κολύμβησης κατέγραψαν τους χρόνους των αθλητών ταξινομημένους στους πίνακες Α",
+    arrB: "Β",
+    arrG: "Γ",
+    items: "αθλητών"
+  },
+  {
+    introUnsorted: "Δύο καταστήματα μιας αλυσίδας καταχώρισαν τους κωδικούς προϊόντων τους στους αταξινόμητους πίνακες Α",
+    introSorted: "Δύο καταστήματα μιας αλυσίδας καταχώρισαν τις ημερήσιες εισπράξεις τους ταξινομημένες στους πίνακες Α",
+    arrB: "Β",
+    arrG: "Γ",
+    items: "εγγραφών"
+  },
+  {
+    introUnsorted: "Δύο ψηφιακές βιβλιοθήκες διατηρούν τους αριθμούς καταλόγου νέων βιβλίων στους αταξινόμητους πίνακες Α",
+    introSorted: "Δύο ψηφιακές βιβλιοθήκες διατηρούν τα διαθέσιμα αντίτυπα τίτλων ταξινομημένα στους πίνακες Α",
+    arrB: "Β",
+    arrG: "Γ",
+    items: "τίτλων"
+  },
+  {
+    introUnsorted: "Δύο ερευνητικά εργαστήρια αποθήκευσαν τις τιμές δειγμάτων στους αταξινόμητους πίνακες Α",
+    introSorted: "Δύο ερευνητικά εργαστήρια αποθήκευσαν τις μετρήσεις ενέργειας ταξινομημένες στους πίνακες Α",
+    arrB: "Β",
+    arrG: "Γ",
+    items: "δειγμάτων"
+  }
+];
+
+const SVG_EYE_OPEN = `<svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`;
+const SVG_EYE_OFF = `<svg viewBox="0 0 24 24"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>`;
+
+const ORDER_COMBOS = [
+  ["asc", "asc", "asc"],
+  ["asc", "asc", "desc"],
+  ["asc", "desc", "asc"],
+  ["asc", "desc", "desc"],
+  ["desc", "asc", "asc"],
+  ["desc", "asc", "desc"],
+  ["desc", "desc", "asc"],
+  ["desc", "desc", "desc"]
+];
+
+let orderConfig = { a: "none", b: "none", g: "none" };
+let lastComboKey = "none-none-none";
+
+let dataset = {
+  N: 5,
+  M: 4,
+  A_unsorted: [48, 12, 75, 29, 61],
+  B_unsorted: [34, 83, 19, 50],
+  A_sorted_asc: [10, 24, 38, 52, 71],
+  A_sorted_desc: [71, 52, 38, 24, 10],
+  B_sorted_asc: [15, 24, 49, 80],
+  B_sorted_desc: [80, 49, 24, 15]
+};
+
+let STATE = { A: [], B: [], G: [] };
+let traceRows = [], lastRecorded = {}, tableViewMode = "compact";
+let savedTableWidthPx = null;
+let arrayOrientation = "horizontal";
+let lastPtrState = { i: -1, j: -1, k: -1, l: -1, iG: -1, jG: -1 };
+let codeFontSizeRem = DEFAULT_CODE_FONT_REM, scenarioFontSizeRem = BASE_SCENARIO_FONT_REM;
+let currentMode = 1, exerciseScenario = 1, exerciseRevealed = false, activeExerciseBlanks = [], steps = [], stepSnapshots = [], initialSnapshot = null, stepIdx = -1, timer = null, isPlaying = false, speed = 800;
+let exerciseSpec = {
+  nSym: "N",
+  mSym: "M",
+  nNum: null,
+  mNum: null,
+  themeIdx: 0,
+  order: { a: "asc", b: "asc", g: "asc" }
+};
+
+function kw(t) { return `<span class="kw">${t}</span>`; }
+function sym(t) { return `<span class="sym">${t}</span>`; }
+function v(t) { return `<span class="var">${t}</span>`; }
+function n(t) { return `<span class="num">${t}</span>`; }
+function c(t) { return `<span class="com">${t}</span>`; }
+
+function escHtml(str) {
+  return String(str).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+}
+function stripHtml(h) {
+  const d = document.createElement("div");
+  d.innerHTML = h;
+  return d.textContent || d.innerText || "";
+}
+
+function getEffectiveAlgoMode() { return currentMode === 4 ? exerciseScenario : currentMode; }
+function getOrderedA() { return orderConfig.a === "asc" ? dataset.A_sorted_asc : dataset.A_sorted_desc; }
+function getOrderedB() { return orderConfig.b === "asc" ? dataset.B_sorted_asc : dataset.B_sorted_desc; }
+function dirWord(d) { return d === "asc" ? "αύξουσα" : "φθίνουσα"; }
+function dirShort(d) { return d === "asc" ? "αύξων" : "φθίνων"; }
+function dirArrow(d) { return d === "asc" ? "↑" : "↓"; }
+
+function syncHeaderControlsForMode() {
+  const isExercise = currentMode === 4;
+  ["btnZoomMinus", "btnZoomReset", "btnZoomPlus", "btnOrient", "btnReset", "btnPlay", "btnPrev", "btnStep", "btnCode"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.disabled = isExercise;
+  });
+  const sliderWrap = document.getElementById("speedSliderWrap");
+  const slider = document.getElementById("speedSlider");
+  if (sliderWrap) sliderWrap.classList.toggle("disabled", isExercise);
+  if (slider) slider.disabled = isExercise;
+  if (!isExercise) updateNavButtons();
+}
+
+function pickRandomExerciseSpec() {
+  const pairOptions = [
+    ["N", "M"],
+    ["N", "M"],
+    [5, 4],
+    [10, 8],
+    [12, 15],
+    [20, 15],
+    [25, 30],
+    [40, 25],
+    [50, 30]
+  ];
+  const chosen = pairOptions[Math.floor(Math.random() * pairOptions.length)];
+  const combo = ORDER_COMBOS[Math.floor(Math.random() * ORDER_COMBOS.length)];
+  return {
+    nSym: String(chosen[0]),
+    mSym: String(chosen[1]),
+    nNum: typeof chosen[0] === "number" ? chosen[0] : null,
+    mNum: typeof chosen[1] === "number" ? chosen[1] : null,
+    themeIdx: Math.floor(Math.random() * PANELLADIKES_MERGE_THEMES.length),
+    order: { a: combo[0], b: combo[1], g: combo[2] }
+  };
+}
+function generateExerciseSpec() { exerciseSpec = pickRandomExerciseSpec(); }
+
+function buildPanelladikesMergeStatement(spec = exerciseSpec, mode = exerciseScenario) {
+  const theme = PANELLADIKES_MERGE_THEMES[spec.themeIdx % PANELLADIKES_MERGE_THEMES.length];
+  const totalSym = (spec.nNum !== null && spec.mNum !== null) ? String(spec.nNum + spec.mNum) : `${spec.nSym}+${spec.mSym}`;
+  if (mode === 1) {
+    return `${theme.introUnsorted}[${spec.nSym}] και Β[${spec.mSym}] αντίστοιχα. Να συμπληρώσετε τα κενά του παρακάτω τμήματος αλγορίθμου, ώστε να συγχωνεύει τους δύο πίνακες στον πίνακα Γ[${totalSym}] (αντιγράφοντας πρώτα τα στοιχεία του Α και στη συνέχεια του Β).`;
+  }
+  const methodDesc = mode === 2
+    ? "με τη μεθοδολογία του σχολικού βιβλίου (βρόχος ΟΣΟ, επιλογή ΑΝ και επανάληψη ΓΙΑ λ)"
+    : "με τη μεθοδολογία των 3 σταδίων (τρεις βρόχοι ΟΣΟ)";
+  return `${theme.introSorted}[${spec.nSym}] (σε ${dirWord(spec.order.a)} σειρά) και Β[${spec.mSym}] (σε ${dirWord(spec.order.b)} σειρά). Να συμπληρώσετε τα κενά του παρακάτω τμήματος αλγορίθμου, ώστε να συγχωνεύει τα στοιχεία τους στον πίνακα Γ[${totalSym}] σε ${dirWord(spec.order.g)} σειρά ${methodDesc}.`;
+}
+
+function getScanHint(arrName) {
+  const algo = getEffectiveAlgoMode();
+  if (algo === 1) return "";
+  const len = arrName === "Α" ? dataset.N : (arrName === "Β" ? dataset.M : dataset.N + dataset.M);
+  if (arrName === "Α") {
+    const fromStart = orderConfig.a === orderConfig.g;
+    return `i: ${fromStart ? `1→${len}` : `${len}→1`}`;
+  }
+  if (arrName === "Β") {
+    const fromStart = orderConfig.b === orderConfig.g;
+    return `j: ${fromStart ? `1→${len}` : `${len}→1`}`;
+  }
+  return `k: 1→${len}`;
+}
+
+function getIdleNarrativeText() {
+  const algo = getEffectiveAlgoMode();
+  const base = `Σενάριο ${algo} — ${MODE_TITLES[algo]}`;
+  if (algo === 1) {
+    return `${base} (N=${dataset.N}, M=${dataset.M}): Αντιγραφή Α + Β → Γ — Πατήστε εκτέλεση...`;
+  }
+  const rel = dataset.N > dataset.M ? "A > B" : (dataset.M > dataset.N ? "B > A" : "A = B");
+  return `Σενάριο ${algo} (${rel}, N=${dataset.N}, M=${dataset.M}): A (${dirShort(orderConfig.a)}) + B (${dirShort(orderConfig.b)}) → Γ (${dirShort(orderConfig.g)}) — Πατήστε εκτέλεση...`;
+}
+
+function setPlayButtonState(p) {
+  const b = document.getElementById("btnPlay");
+  if (!b) return;
+  const s = b.querySelectorAll("span");
+  if (s.length >= 2) {
+    s[0].textContent = p ? "⏸" : "▶️";
+    s[1].textContent = p ? "Παύση" : "Αυτόματη Εκτέλεση";
+  }
+}
+
+function updateOrientationButton() {
+  const b = document.getElementById("btnOrient");
+  if (b) b.innerText = arrayOrientation === "horizontal" ? "↕️ Κάθετα" : "↔️ Οριζόντια";
+}
+
+function toggleOrientation() {
+  arrayOrientation = arrayOrientation === "horizontal" ? "vertical" : "horizontal";
+  updateOrientationButton();
+  renderArrays();
+  applyStateToDom();
+  fitCellsToViz();
+  clampTableWidthToVizMin();
+  fitValueTableToPanel();
+  updatePointers(lastPtrState);
+}
+
+function computeVizMinWidth() {
+  const totalG = dataset.N + dataset.M;
+  const isFull = tableViewMode === "full";
+  const codeVisible = !isCodeHidden();
+
+  if (arrayOrientation === "vertical") {
+    const blockMin = isFull ? (codeVisible ? 150 : 135) : 175;
+    return Math.max(200, blockMin * 3 + 14 * 2 + 20);
+  }
+
+  const minCell = isFull
+    ? (codeVisible ? (totalG >= 12 ? 24 : 28) : (totalG >= 12 ? 22 : 26))
+    : (totalG >= 12 ? 34 : 40);
+  const gap = totalG >= 12 ? 3 : 5;
+  const gWidth = totalG * (minCell + gap) + 20;
+  return Math.max(isFull ? 160 : (codeVisible ? 320 : 220), gWidth);
+}
+
+function fitCellsToViz() {
+  const viz = document.getElementById("arraysContainer");
+  if (!viz || arrayOrientation === "vertical") {
+    const vCell = tableViewMode === "full" ? "clamp(34px, 3.2vw, 48px)" : "clamp(42px, 4.2vw, 58px)";
+    document.documentElement.style.setProperty("--cell-size", vCell);
+    return;
+  }
+  const totalG = dataset.N + dataset.M;
+  const isFull = tableViewMode === "full";
+  const gap = totalG >= 12 ? (isFull ? 2 : 4) : (isFull ? 3 : 6);
+  const availW = Math.max(120, viz.clientWidth - 16);
+  const idealW = Math.floor((availW - totalG * gap) / totalG);
+
+  const availH = Math.max(150, viz.clientHeight - 16);
+  const idealH = Math.floor((availH - 140) / (2 * 0.92));
+
+  const minFloor = isFull ? 22 : 32;
+  const maxCap = isFull ? 48 : 62;
+  const clamped = Math.max(minFloor, Math.min(maxCap, idealW, idealH));
+  document.documentElement.style.setProperty("--cell-size", `${clamped}px`);
+}
+
+function isCodeHidden() { return document.getElementById("mainContainer").classList.contains("code-hidden"); }
+function updateZoomLabel() {
+  const el = document.getElementById("btnZoomReset");
+  if (el) {
+    const pct = isCodeHidden()
+      ? Math.round((scenarioFontSizeRem / BASE_SCENARIO_FONT_REM) * 100)
+      : Math.round((codeFontSizeRem / DEFAULT_CODE_FONT_REM) * 100);
+    el.innerText = `${pct}%`;
+  }
+}
+function changeFontSize(d) {
+  if (isCodeHidden()) {
+    const minRem = +(BASE_SCENARIO_FONT_REM * 0.5).toFixed(2);
+    scenarioFontSizeRem = Math.min(2.4, Math.max(minRem, +(scenarioFontSizeRem + d * 2).toFixed(2)));
+    document.documentElement.style.setProperty("--scenario-font-size", `${scenarioFontSizeRem}rem`);
+  } else {
+    const minRem = +(DEFAULT_CODE_FONT_REM * 0.5).toFixed(2);
+    codeFontSizeRem = Math.min(1.4, Math.max(minRem, +(codeFontSizeRem + d).toFixed(2)));
+    document.documentElement.style.setProperty("--code-font-size", `${codeFontSizeRem}rem`);
+  }
+  updateZoomLabel();
+}
+function resetFontSize() {
+  codeFontSizeRem = DEFAULT_CODE_FONT_REM;
+  scenarioFontSizeRem = BASE_SCENARIO_FONT_REM;
+  document.documentElement.style.setProperty("--code-font-size", `${codeFontSizeRem}rem`);
+  document.documentElement.style.setProperty("--scenario-font-size", `${scenarioFontSizeRem}rem`);
+  updateZoomLabel();
+}
+
+function getScenarioConfig(mode) {
+  const N = dataset.N, M = dataset.M;
+  const gIsAsc = orderConfig.g === "asc";
+  const cmpSym = gIsAsc ? "<" : ">";
+
+  if (mode === 1) {
+    return {
+      statement: `Δίνονται δύο αταξινόμητοι πίνακες Α[${N}] και Β[${M}]. Να συγχωνευθούν στον πίνακα Γ[${N + M}] (αντιγραφή στοιχείων του Α και στη συνέχεια του Β).`,
+      lines: [
+        `${c("! Αντιγραφή στοιχείων του Α στον Γ")}`,
+        `${kw("ΓΙΑ")} ${v("i")} ${kw("ΑΠΟ")} ${n(1)} ${kw("ΜΕΧΡΙ")} ${n(N)}`,
+        `  ${v("Γ")}${sym("[")}${v("i")}${sym("]")} ${sym("<-")} ${v("Α")}${sym("[")}${v("i")}${sym("]")}`,
+        `${kw("ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ")}`,
+        ``,
+        `${c("! Αντιγραφή στοιχείων του Β στον Γ")}`,
+        `${kw("ΓΙΑ")} ${v("j")} ${kw("ΑΠΟ")} ${n(1)} ${kw("ΜΕΧΡΙ")} ${n(M)}`,
+        `  ${v("Γ")}${sym("[")}${n(N)} ${sym("+")} ${v("j")}${sym("]")} ${sym("<-")} ${v("Β")}${sym("[")}${v("j")}${sym("]")}`,
+        `${kw("ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ")}`
+      ]
+    };
+  }
+
+  const iFromStart = orderConfig.a === orderConfig.g;
+  const jFromStart = orderConfig.b === orderConfig.g;
+  const initI = iFromStart ? n(1) : n(N);
+  const initJ = jFromStart ? n(1) : n(M);
+  const condI = iFromStart ? `${v("i")} ${sym("<=")} ${n(N)}` : `${v("i")} ${sym(">=")} ${n(1)}`;
+  const condJ = jFromStart ? `${v("j")} ${sym("<=")} ${n(M)}` : `${v("j")} ${sym(">=")} ${n(1)}`;
+  const stepI = iFromStart ? `${v("i")} ${sym("<-")} ${v("i")} ${sym("+")} ${n(1)}` : `${v("i")} ${sym("<-")} ${v("i")} ${sym("-")} ${n(1)}`;
+  const stepJ = jFromStart ? `${v("j")} ${sym("<-")} ${v("j")} ${sym("+")} ${n(1)}` : `${v("j")} ${sym("<-")} ${v("j")} ${sym("-")} ${n(1)}`;
+  const initComment = `! Αρχικοποίηση δεικτών (${iFromStart ? "αρχή" : "τέλος"} Α, ${jFromStart ? "αρχή" : "τέλος"} Β, αρχή Γ)`;
+  const stage1Comment = `! 1ο στάδιο: Σύγκριση ${gIsAsc ? "μικρότερων" : "μεγαλύτερων"} στοιχείων (${iFromStart ? "i↑" : "i↓"}, ${jFromStart ? "j↑" : "j↓"})`;
+
+  if (mode === 2) {
+    return {
+      statement: `Δίνεται ο πίνακας Α[${N}] ταξινομημένος σε ${dirWord(orderConfig.a)} σειρά και ο πίνακας Β[${M}] σε ${dirWord(orderConfig.b)} σειρά. Να συγχωνευθούν στον πίνακα Γ[${N + M}] σε ${dirWord(orderConfig.g)} σειρά (μεθοδολογία σχολικού βιβλίου με ΟΣΟ, ΑΝ και ΓΙΑ λ).`,
+      lines: [
+        `${c(initComment)}`,
+        `${v("i")} ${sym("<-")} ${initI}`,
+        `${v("j")} ${sym("<-")} ${initJ}`,
+        `${v("k")} ${sym("<-")} ${n(1)}`,
+        ``,
+        `${c(stage1Comment)}`,
+        `${kw("ΟΣΟ")} ${condI} ${kw("ΚΑΙ")} ${condJ} ${kw("ΕΠΑΝΑΛΑΒΕ")}`,
+        `  ${kw("ΑΝ")} ${v("Α")}${sym("[")}${v("i")}${sym("]")} ${sym(cmpSym)} ${v("Β")}${sym("[")}${v("j")}${sym("]")} ${kw("ΤΟΤΕ")}`,
+        `    ${v("Γ")}${sym("[")}${v("k")}${sym("]")} ${sym("<-")} ${v("Α")}${sym("[")}${v("i")}${sym("]")}`,
+        `    ${stepI}`,
+        `  ${kw("ΑΛΛΙΩΣ")}`,
+        `    ${v("Γ")}${sym("[")}${v("k")}${sym("]")} ${sym("<-")} ${v("Β")}${sym("[")}${v("j")}${sym("]")}`,
+        `    ${stepJ}`,
+        `  ${kw("ΤΕΛΟΣ_ΑΝ")}`,
+        `  ${v("k")} ${sym("<-")} ${v("k")} ${sym("+")} ${n(1)}`,
+        `${kw("ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ")}`,
+        ``,
+        `${c("! 2ο στάδιο: Μεταφορά υπολοίπων του πίνακα που δεν εξαντλήθηκε")}`,
+        `${kw("ΑΝ")} ${condI} ${kw("ΤΟΤΕ")}`,
+        `  ${c(`! Δεν εξαντλήθηκε ο Α -> αντιγραφή υπολοίπων του Α (${iFromStart ? "προς τα κάτω" : "προς τα πάνω"})`)}`,
+        `  ${kw("ΓΙΑ")} ${v("λ")} ${kw("ΑΠΟ")} ${v("k")} ${kw("ΜΕΧΡΙ")} ${n(N + M)}`,
+        `    ${v("Γ")}${sym("[")}${v("λ")}${sym("]")} ${sym("<-")} ${v("Α")}${sym("[")}${v("i")}${sym("]")}`,
+        `    ${stepI}`,
+        `  ${kw("ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ")}`,
+        `${kw("ΑΛΛΙΩΣ")}`,
+        `  ${c(`! Εξαντλήθηκε ο Α -> αντιγραφή υπολοίπων του Β (${jFromStart ? "προς τα κάτω" : "προς τα πάνω"})`)}`,
+        `  ${kw("ΓΙΑ")} ${v("λ")} ${kw("ΑΠΟ")} ${v("k")} ${kw("ΜΕΧΡΙ")} ${n(N + M)}`,
+        `    ${v("Γ")}${sym("[")}${v("λ")}${sym("]")} ${sym("<-")} ${v("Β")}${sym("[")}${v("j")}${sym("]")}`,
+        `    ${stepJ}`,
+        `  ${kw("ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ")}`,
+        `${kw("ΤΕΛΟΣ_ΑΝ")}`
+      ]
+    };
+  }
+
+  return {
+    statement: `Δίνεται ο πίνακας Α[${N}] ταξινομημένος σε ${dirWord(orderConfig.a)} σειρά και ο πίνακας Β[${M}] σε ${dirWord(orderConfig.b)} σειρά. Να συγχωνευθούν στον πίνακα Γ[${N + M}] σε ${dirWord(orderConfig.g)} σειρά με τη μεθοδολογία των 3 σταδίων (τρεις βρόχοι ΟΣΟ).`,
+    lines: [
+      `${c(initComment)}`,
+      `${v("i")} ${sym("<-")} ${initI}`,
+      `${v("j")} ${sym("<-")} ${initJ}`,
+      `${v("k")} ${sym("<-")} ${n(1)}`,
+      ``,
+      `${c(stage1Comment)}`,
+      `${kw("ΟΣΟ")} ${condI} ${kw("ΚΑΙ")} ${condJ} ${kw("ΕΠΑΝΑΛΑΒΕ")}`,
+      `  ${kw("ΑΝ")} ${v("Α")}${sym("[")}${v("i")}${sym("]")} ${sym(cmpSym)} ${v("Β")}${sym("[")}${v("j")}${sym("]")} ${kw("ΤΟΤΕ")}`,
+      `    ${v("Γ")}${sym("[")}${v("k")}${sym("]")} ${sym("<-")} ${v("Α")}${sym("[")}${v("i")}${sym("]")}`,
+      `    ${stepI}`,
+      `  ${kw("ΑΛΛΙΩΣ")}`,
+      `    ${v("Γ")}${sym("[")}${v("k")}${sym("]")} ${sym("<-")} ${v("Β")}${sym("[")}${v("j")}${sym("]")}`,
+      `    ${stepJ}`,
+      `  ${kw("ΤΕΛΟΣ_ΑΝ")}`,
+      `  ${v("k")} ${sym("<-")} ${v("k")} ${sym("+")} ${n(1)}`,
+      `${kw("ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ")}`,
+      ``,
+      `${c(`! 2ο στάδιο: Υπόλοιπα στοιχεία του Α (${iFromStart ? "προς τα κάτω" : "προς τα πάνω"})`)}`,
+      `${kw("ΟΣΟ")} ${condI} ${kw("ΕΠΑΝΑΛΑΒΕ")}`,
+      `  ${v("Γ")}${sym("[")}${v("k")}${sym("]")} ${sym("<-")} ${v("Α")}${sym("[")}${v("i")}${sym("]")}`,
+      `  ${stepI}`,
+      `  ${v("k")} ${sym("<-")} ${v("k")} ${sym("+")} ${n(1)}`,
+      `${kw("ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ")}`,
+      ``,
+      `${c(`! 3ο στάδιο: Υπόλοιπα στοιχεία του Β (${jFromStart ? "προς τα κάτω" : "προς τα πάνω"})`)}`,
+      `${kw("ΟΣΟ")} ${condJ} ${kw("ΕΠΑΝΑΛΑΒΕ")}`,
+      `  ${v("Γ")}${sym("[")}${v("k")}${sym("]")} ${sym("<-")} ${v("Β")}${sym("[")}${v("j")}${sym("]")}`,
+      `  ${stepJ}`,
+      `  ${v("k")} ${sym("<-")} ${v("k")} ${sym("+")} ${n(1)}`,
+      `${kw("ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ")}`
+    ]
+  };
+}
+
+function getExerciseTemplates(mode, spec = exerciseSpec) {
+  const nSym = spec.nSym;
+  const mSym = spec.mSym;
+  const nAlt = spec.nNum !== null ? ["N"] : [];
+  const mAlt = spec.mNum !== null ? ["M"] : [];
+  const nmExpr = (spec.nNum !== null && spec.mNum !== null) ? String(spec.nNum + spec.mNum) : `${nSym}+${mSym}`;
+  const nmAlt = (spec.nNum !== null && spec.mNum !== null) ? ["N+M"] : [];
+
+  if (mode === 1) {
+    return [
+      { parts: [`${kw("ΓΙΑ")} ${v("i")} ${kw("ΑΠΟ")} `, { ans: "1", w: 4 }, ` ${kw("ΜΕΧΡΙ")} `, { ans: nSym, alt: nAlt, w: 5 }] },
+      { parts: [`  ${v("Γ")}${sym("[")}`, { ans: "i", w: 4 }, `${sym("]")} ${sym("<-")} `, { ans: "Α[i]", alt: ["A[i]"], w: 8 }] },
+      { parts: [`${kw("ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ")}`] },
+      { parts: [`${kw("ΓΙΑ")} ${v("j")} ${kw("ΑΠΟ")} `, { ans: "1", w: 4 }, ` ${kw("ΜΕΧΡΙ")} `, { ans: mSym, alt: mAlt, w: 5 }] },
+      { parts: [`  ${v("Γ")}${sym("[")}`, { ans: `${nSym}+j`, alt: spec.nNum !== null ? ["N+j", `j+${nSym}`, "j+N"] : [`j+${nSym}`], w: 7 }, `${sym("]")} ${sym("<-")} `, { ans: "Β[j]", alt: ["B[j]"], w: 8 }] },
+      { parts: [`${kw("ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ")}`] }
+    ];
+  }
+
+  const ord = spec.order;
+  const gIsAsc = ord.g === "asc";
+  const cmpSym = gIsAsc ? "<" : ">";
+  const iFromStart = ord.a === ord.g;
+  const jFromStart = ord.b === ord.g;
+
+  const initIAns = iFromStart ? "1" : nSym;
+  const initIAlt = iFromStart ? [] : nAlt;
+  const initJAns = jFromStart ? "1" : mSym;
+  const initJAlt = jFromStart ? [] : mAlt;
+
+  const condIAns = iFromStart ? `i<=${nSym}` : "i>=1";
+  const condIAlt = iFromStart ? (spec.nNum !== null ? ["i<=N"] : []) : [];
+  const condJAns = jFromStart ? `j<=${mSym}` : "j>=1";
+  const condJAlt = jFromStart ? (spec.mNum !== null ? ["j<=M"] : []) : [];
+
+  const stepIAns = iFromStart ? "i+1" : "i-1";
+  const stepJAns = jFromStart ? "j+1" : "j-1";
+
+  const stage1Lines = [
+    { parts: [`${v("i")} ${sym("<-")} `, { ans: initIAns, alt: initIAlt, w: 5 }] },
+    { parts: [`${v("j")} ${sym("<-")} `, { ans: initJAns, alt: initJAlt, w: 5 }] },
+    { parts: [`${v("k")} ${sym("<-")} `, { ans: "1", w: 4 }] },
+    { parts: [`${kw("ΟΣΟ")} `, { ans: condIAns, alt: condIAlt, w: 8 }, ` ${kw("ΚΑΙ")} `, { ans: condJAns, alt: condJAlt, w: 8 }, ` ${kw("ΕΠΑΝΑΛΑΒΕ")}`] },
+    { parts: [`  ${kw("ΑΝ")} ${v("Α")}${sym("[")}${v("i")}${sym("]")} `, { ans: cmpSym, w: 4 }, ` ${v("Β")}${sym("[")}${v("j")}${sym("]")} ${kw("ΤΟΤΕ")}`] },
+    { parts: [`    ${v("Γ")}${sym("[")}${v("k")}${sym("]")} ${sym("<-")} `, { ans: "Α[i]", alt: ["A[i]"], w: 8 }] },
+    { parts: [`    ${v("i")} ${sym("<-")} `, { ans: stepIAns, w: 6 }] },
+    { parts: [`  ${kw("ΑΛΛΙΩΣ")}`] },
+    { parts: [`    ${v("Γ")}${sym("[")}${v("k")}${sym("]")} ${sym("<-")} `, { ans: "Β[j]", alt: ["B[j]"], w: 8 }] },
+    { parts: [`    ${v("j")} ${sym("<-")} `, { ans: stepJAns, w: 6 }] },
+    { parts: [`  ${kw("ΤΕΛΟΣ_ΑΝ")}`] },
+    { parts: [`  ${v("k")} ${sym("<-")} `, { ans: "k+1", w: 6 }] },
+    { parts: [`${kw("ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ")}`] }
+  ];
+
+  if (mode === 2) {
+    return [
+      ...stage1Lines,
+      { parts: [`${kw("ΑΝ")} `, { ans: condIAns, alt: condIAlt, w: 8 }, ` ${kw("ΤΟΤΕ")}`] },
+      { parts: [`  ${kw("ΓΙΑ")} ${v("λ")} ${kw("ΑΠΟ")} `, { ans: "k", w: 4 }, ` ${kw("ΜΕΧΡΙ")} `, { ans: nmExpr, alt: nmAlt, w: 7 }] },
+      { parts: [`    ${v("Γ")}${sym("[")}`, { ans: "λ", w: 4 }, `${sym("]")} ${sym("<-")} `, { ans: "Α[i]", alt: ["A[i]"], w: 8 }] },
+      { parts: [`    ${v("i")} ${sym("<-")} `, { ans: stepIAns, w: 6 }] },
+      { parts: [`  ${kw("ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ")}`] },
+      { parts: [`${kw("ΑΛΛΙΩΣ")}`] },
+      { parts: [`  ${kw("ΓΙΑ")} ${v("λ")} ${kw("ΑΠΟ")} `, { ans: "k", w: 4 }, ` ${kw("ΜΕΧΡΙ")} `, { ans: nmExpr, alt: nmAlt, w: 7 }] },
+      { parts: [`    ${v("Γ")}${sym("[")}`, { ans: "λ", w: 4 }, `${sym("]")} ${sym("<-")} `, { ans: "Β[j]", alt: ["B[j]"], w: 8 }] },
+      { parts: [`    ${v("j")} ${sym("<-")} `, { ans: stepJAns, w: 6 }] },
+      { parts: [`  ${kw("ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ")}`] },
+      { parts: [`${kw("ΤΕΛΟΣ_ΑΝ")}`] }
+    ];
+  }
+
+  return [
+    ...stage1Lines,
+    { parts: [`${kw("ΟΣΟ")} `, { ans: condIAns, alt: condIAlt, w: 8 }, ` ${kw("ΕΠΑΝΑΛΑΒΕ")}`] },
+    { parts: [`  ${v("Γ")}${sym("[")}${v("k")}${sym("]")} ${sym("<-")} `, { ans: "Α[i]", alt: ["A[i]"], w: 8 }] },
+    { parts: [`  ${v("i")} ${sym("<-")} `, { ans: stepIAns, w: 6 }] },
+    { parts: [`  ${v("k")} ${sym("<-")} `, { ans: "k+1", w: 6 }] },
+    { parts: [`${kw("ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ")}`] },
+    { parts: [`${kw("ΟΣΟ")} `, { ans: condJAns, alt: condJAlt, w: 8 }, ` ${kw("ΕΠΑΝΑΛΑΒΕ")}`] },
+    { parts: [`  ${v("Γ")}${sym("[")}${v("k")}${sym("]")} ${sym("<-")} `, { ans: "Β[j]", alt: ["B[j]"], w: 8 }] },
+    { parts: [`  ${v("j")} ${sym("<-")} `, { ans: stepJAns, w: 6 }] },
+    { parts: [`  ${v("k")} ${sym("<-")} `, { ans: "k+1", w: 6 }] },
+    { parts: [`${kw("ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ")}`] }
+  ];
+}
+
+function buildPrintableExerciseCard(index, mode, spec) {
+  const tpl = getExerciseTemplates(mode, spec);
+  const allBlanks = [];
+  tpl.forEach((lineObj, li) => lineObj.parts.forEach((part, pi) => {
+    if (typeof part === "object") allBlanks.push({ li, pi, ans: part.ans, w: part.w });
+  }));
+  const targetCount = Math.min(allBlanks.length, 5 + Math.floor(Math.random() * 3));
+  const chosenSet = new Set(allBlanks.slice().sort(() => Math.random() - 0.5).slice(0, targetCount).map(b => `${b.li}_${b.pi}`));
+  const answers = [];
+  const codeHtml = tpl.map((lineObj, li) => lineObj.parts.map((part, pi) => {
+    if (typeof part === "string") return escHtml(stripHtml(part));
+    const key = `${li}_${pi}`;
+    if (!chosenSet.has(key)) return escHtml(part.ans);
+    const blankNum = answers.length + 1;
+    answers.push(`(${blankNum}) ${part.ans}`);
+    return `<span class="print-blank" style="--bw:${part.w};">[${blankNum}]</span>`;
+  }).join("")).join("\n");
+  const statement = buildPanelladikesMergeStatement(spec, mode);
+  return {
+    cardHtml: `<div class="print-solution-card" data-exercise="${index}"><div class="print-solution-header">Άσκηση ${index}</div><div class="print-scenario"><strong>Εκφώνηση:</strong> ${escHtml(statement)}</div><pre class="print-code">${codeHtml}</pre></div>`,
+    answersText: `<strong>Άσκηση ${index}:</strong> ${escHtml(answers.join(" | "))}`
+  };
+}
+
+function fitExerciseCode() {
+  if (currentMode !== 4) return;
+  const container = document.getElementById("codeContainer"), panel = document.getElementById("codePanel"), scenarioBox = document.getElementById("scenarioBox");
+  if (!container || !panel) return;
+  const vw = window.innerWidth || 1280, vh = window.innerHeight || 800;
+  const scaleFactor = Math.min(1.08, Math.max(0.82, Math.sqrt((vw * vh) / (1366 * 768))));
+
+  const baseScenarioPx = Math.max(12.5, Math.min(16, Math.round(14.2 * scaleFactor)));
+  document.documentElement.style.setProperty("--ex-scenario-font-size", `${baseScenarioPx}px`);
+
+  const lineEls = Array.from(container.querySelectorAll(".ex-code-line"));
+  const lineCount = lineEls.length || 6;
+  const availH = Math.max(160, container.clientHeight - 16);
+  const availW = Math.max(280, container.clientWidth - 32);
+  const maxLineChars = Math.max(...lineEls.map(el => (el.textContent || "").length), 28);
+
+  const heightFitPx = (availH / lineCount) / 1.5;
+  const widthFitPx = availW / (maxLineChars * 0.62);
+  const harmonicCapPx = lineCount <= 8
+    ? Math.min(18.5, Math.round(baseScenarioPx * 1.16))
+    : Math.min(18, Math.round(baseScenarioPx * 1.12));
+  const minPx = lineCount <= 8 ? 13 : 12;
+
+  const fontPx = Math.max(minPx, Math.min(harmonicCapPx, heightFitPx, widthFitPx));
+  const lineHeight = lineCount <= 8 ? 1.42 : 1.34;
+
+  document.documentElement.style.setProperty("--ex-font-size", `${fontPx.toFixed(1)}px`);
+  document.documentElement.style.setProperty("--ex-line-height", `${lineHeight}`);
+
+  if (container.scrollHeight > container.clientHeight + 2 && fontPx > 11.5) {
+    const ratio = Math.max(0.75, (container.clientHeight - 8) / container.scrollHeight);
+    const adjustedPx = Math.max(11.5, +(fontPx * ratio).toFixed(1));
+    document.documentElement.style.setProperty("--ex-font-size", `${adjustedPx}px`);
+  }
+  if (scenarioBox && scenarioBox.scrollHeight > scenarioBox.clientHeight + 4 && baseScenarioPx > 11.5) {
+    document.documentElement.style.setProperty("--ex-scenario-font-size", `${Math.max(11.5, baseScenarioPx - 1)}px`);
+  }
+}
+
+function renderExerciseCode() {
+  const container = document.getElementById("codeContainer"), scoreBox = document.getElementById("exerciseScoreBox");
+  scoreBox.className = "exercise-score-box"; scoreBox.innerHTML = "";
+  const tpl = getExerciseTemplates(exerciseScenario, exerciseSpec);
+  const allBlanks = [];
+  tpl.forEach((lineObj, li) => lineObj.parts.forEach((part, pi) => {
+    if (typeof part === "object") allBlanks.push({ li, pi, ans: part.ans, alt: part.alt || [], w: part.w });
+  }));
+  const targetCount = Math.min(allBlanks.length, 5 + Math.floor(Math.random() * 3));
+  const chosenSet = new Set(allBlanks.slice().sort(() => Math.random() - 0.5).slice(0, targetCount).map(b => `${b.li}_${b.pi}`));
+  activeExerciseBlanks = [];
+  container.innerHTML = tpl.map((lineObj, li) => `<div class="code-line ex-code-line">${lineObj.parts.map((part, pi) => {
+    if (typeof part === "string") return part;
+    const key = `${li}_${pi}`;
+    if (!chosenSet.has(key)) {
+      const cls = /^\d+$/.test(part.ans) ? "num" : "var";
+      return `<span class="${cls}" style="font-weight:700;">${escHtml(part.ans)}</span>`;
+    }
+    const idx = activeExerciseBlanks.length;
+    activeExerciseBlanks.push({ id: `ex-blank-${idx}`, ans: part.ans, alt: part.alt || [] });
+    return `<input type="text" class="blank-input" id="ex-blank-${idx}" style="width:${part.w + 1}ch;" autocomplete="off" spellcheck="false" onkeydown="if(event.key==='Enter') checkExercise()"><span id="ex-hint-${idx}"></span>`;
+  }).join("") || " "}</div>`).join("");
+  requestAnimationFrame(fitExerciseCode);
+  document.getElementById("ex-blank-0")?.focus();
+}
+
+function normalizeAnswer(str) {
+  return String(str).trim().replace(/\s+/g, "").replace(/Α/g, "A").replace(/Β/g, "B").replace(/Γ/g, "G").toLowerCase();
+}
+function isBlankCorrect(userVal, blank) {
+  const norm = normalizeAnswer(userVal);
+  return norm === normalizeAnswer(blank.ans) || (blank.alt || []).some(a => norm === normalizeAnswer(a));
+}
+
+function checkExercise() {
+  if (!activeExerciseBlanks.length) return;
+  let correctCount = 0;
+  activeExerciseBlanks.forEach((b, idx) => {
+    const inp = document.getElementById(b.id), hint = document.getElementById(`ex-hint-${idx}`);
+    if (!inp) return;
+    inp.classList.remove("correct", "wrong");
+    if (hint) hint.innerHTML = "";
+    if (isBlankCorrect(inp.value, b)) { inp.classList.add("correct"); correctCount++; }
+    else inp.classList.add("wrong");
+  });
+  const total = activeExerciseBlanks.length, pct = Math.round((correctCount / total) * 100), grade20 = ((correctCount / total) * 20).toFixed(1).replace(/\.0$/, "");
+  const scoreBox = document.getElementById("exerciseScoreBox");
+  const cls = pct === 100 ? "score-perfect" : (pct >= 60 ? "score-mid" : "score-low");
+  const feedback = pct === 100 ? "Άριστα! Συμπληρώσατε σωστά όλα τα κενά του αλγορίθμου!" : (pct >= 60 ? "Καλή προσπάθεια! Ελέγξτε ξανά τα πεδία με κόκκινο πλαίσιο." : "Χρειάζεται επανάληψη! Διορθώστε τα κόκκινα πεδία ή πατήστε «Λύση».");
+  scoreBox.className = `exercise-score-box visible ${cls}`;
+  scoreBox.innerHTML = `<div>🏆 Βαθμολογία: <strong>${correctCount}/${total} (${pct}%)</strong> — Βαθμός: <strong>${grade20} / 20</strong></div><div style="font-weight:500;margin-top:2px;">${feedback}</div>`;
+  requestAnimationFrame(fitExerciseCode);
+}
+
+function revealExerciseSolution() {
+  exerciseRevealed = true;
+  activeExerciseBlanks.forEach((b, idx) => {
+    const inp = document.getElementById(b.id), hint = document.getElementById(`ex-hint-${idx}`);
+    if (!inp) return;
+    if (!isBlankCorrect(inp.value, b) && hint) hint.innerHTML = `<span class="blank-hint">${escHtml(b.ans)}</span>`;
+    if (!inp.value.trim()) { inp.value = b.ans; inp.classList.remove("wrong"); inp.classList.add("correct"); }
+  });
+  requestAnimationFrame(fitExerciseCode);
+}
+
+function createNewExercise() {
+  exerciseScenario = 1 + Math.floor(Math.random() * 3);
+  generateExerciseSpec();
+  orderConfig = { ...exerciseSpec.order };
+  exerciseRevealed = false;
+  updateScenarioBox();
+  steps = []; stepSnapshots = []; initialSnapshot = null;
+  renderExerciseCode();
+  resetSim();
+}
+
+function renderCode() {
+  const toolbar = document.getElementById("exerciseToolbar"), scoreBox = document.getElementById("exerciseScoreBox");
+  if (currentMode === 4) {
+    toolbar?.classList.add("visible");
+    renderExerciseCode();
+    return;
+  }
+  toolbar?.classList.remove("visible");
+  if (scoreBox) { scoreBox.className = "exercise-score-box"; scoreBox.innerHTML = ""; }
+  document.getElementById("codeContainer").innerHTML =
+    getScenarioConfig(currentMode).lines.map((l, i) => `<div class="code-line" id="line-${i}">${l || " "}</div>`).join("");
+}
+
+function buildArrayHtml(arrName, len, cls, dirLabel = "") {
+  const cells = Array.from({ length: len }, (_, i) =>
+    `<div class="cell-wrapper" id="wrap-${arrName}-${i}"><div class="cell-idx">${i + 1}</div><div id="c-${arrName}-${i}" class="cell ${cls} empty"></div></div>`
+  ).join("");
+  const meta = dirLabel ? `${len}, ${dirLabel}` : `${len}`;
+  const hint = getScanHint(arrName);
+  const hintHtml = hint ? `<span class="scan-hint">(${hint})</span>` : "";
+  return `<div class="array-block"><div class="array-header">Πίνακας ${arrName} (${meta}) ${hintHtml}</div><div class="array-stage"><div class="pointer-track-top" id="ptr-track-${arrName}"></div><div class="cells-stack">${cells}</div></div></div>`;
+}
+
+function renderArrays() {
+  const con = document.getElementById("arraysContainer");
+  con.classList.toggle("vertical", arrayOrientation === "vertical");
+  const algo = getEffectiveAlgoMode();
+  const dirA = algo === 1 ? "" : dirArrow(orderConfig.a);
+  const dirB = algo === 1 ? "" : dirArrow(orderConfig.b);
+  const dirG = algo === 1 ? "" : dirArrow(orderConfig.g);
+  con.innerHTML = `
+    <div class="arrays-top-row">
+      ${buildArrayHtml("Α", dataset.N, "A", dirA)}
+      ${buildArrayHtml("Β", dataset.M, "B", dirB)}
+    </div>
+    ${buildArrayHtml("Γ", dataset.N + dataset.M, "Γ", dirG)}
+  `;
+  document.getElementById("ptr-track-Α").innerHTML = `<div id="ptr-i-A" class="comp-pointer ptr-i"><span class="ptr-label">i</span><span class="ptr-symbol"></span></div>`;
+  document.getElementById("ptr-track-Β").innerHTML = `<div id="ptr-j-B" class="comp-pointer ptr-j"><span class="ptr-label">j</span><span class="ptr-symbol"></span></div>`;
+  document.getElementById("ptr-track-Γ").innerHTML = `
+    <div id="ptr-i-G" class="comp-pointer ptr-i"><span class="ptr-label">i</span><span class="ptr-symbol"></span></div>
+    <div id="ptr-j-G" class="comp-pointer ptr-j"><span class="ptr-label">${dataset.N}+j</span><span class="ptr-symbol"></span></div>
+    <div id="ptr-k" class="comp-pointer ptr-k"><span class="ptr-label">k</span><span class="ptr-symbol"></span></div>
+    <div id="ptr-l" class="comp-pointer ptr-l"><span class="ptr-label">λ</span><span class="ptr-symbol"></span></div>
+  `;
+  fitCellsToViz();
+}
+
+function applyStateToDom() {
+  for (let i = 0; i < dataset.N; i++) {
+    const el = document.getElementById(`c-Α-${i}`), st = STATE.A[i];
+    if (!el || !st) continue;
+    el.innerText = st.val;
+    el.className = "cell A" + (st.consumed ? " consumed" : "");
+  }
+  for (let j = 0; j < dataset.M; j++) {
+    const el = document.getElementById(`c-Β-${j}`), st = STATE.B[j];
+    if (!el || !st) continue;
+    el.innerText = st.val;
+    el.className = "cell B" + (st.consumed ? " consumed" : "");
+  }
+  for (let k = 0; k < dataset.N + dataset.M; k++) {
+    const el = document.getElementById(`c-Γ-${k}`), st = STATE.G[k];
+    if (!el || !st) continue;
+    el.innerText = st.val === "" ? "" : st.val;
+    el.className = "cell Γ" + (st.val === "" ? " empty" : "") + (st.sorted ? " sorted" : "");
+  }
+  updateValueTable();
+}
+
+function getVarKeysForMode() {
+  const algo = getEffectiveAlgoMode();
+  if (algo === 1) return ["i", "j"];
+  if (algo === 2) return ["i", "j", "k", "λ"];
+  return ["i", "j", "k"];
+}
+
+function getAllTableColumns() {
+  const vars = getVarKeysForMode().map(key => ({ type: "var", key, label: key }));
+  const colsA = Array.from({ length: dataset.N }, (_, idx) => ({ type: "arr", arr: "A", idx, label: `Α[${idx + 1}]` }));
+  const colsB = Array.from({ length: dataset.M }, (_, idx) => ({ type: "arr", arr: "B", idx, label: `Β[${idx + 1}]` }));
+  const colsG = Array.from({ length: dataset.N + dataset.M }, (_, idx) => ({ type: "arr", arr: "G", idx, label: `Γ[${idx + 1}]` }));
+  return [...vars, ...colsA, ...colsB, ...colsG];
+}
+
+function getTableColumns() {
+  const all = getAllTableColumns();
+  if (tableViewMode === "full") return all;
+
+  const wrap = document.getElementById("valueTableWrap");
+  const panel = document.getElementById("outputPanel");
+  const rawW = (wrap && wrap.clientWidth > 20) ? wrap.clientWidth : (panel ? panel.clientWidth : 220);
+  const budget = Math.max(40, rawW - 12);
+
+  const chosen = [];
+  let used = 0;
+  for (const col of all) {
+    const w = Math.max(22, col.label.length * 7.2 + 10);
+    if (chosen.length === 0 || used + w <= budget) {
+      chosen.push(col);
+      used += w;
+    } else {
+      break;
+    }
+  }
+  return chosen;
+}
+
+function fitValueTableToPanel() {
+  const wrap = document.getElementById("valueTableWrap");
+  const table = wrap?.querySelector(".value-table");
+  if (!wrap || !table || tableViewMode === "min") return;
+
+  const baseFont = tableViewMode === "full" ? 0.8 : 0.72;
+  const basePad = 4;
+  let fontRem = baseFont;
+  let padX = basePad;
+  document.documentElement.style.setProperty("--table-font-size", `${fontRem}rem`);
+  document.documentElement.style.setProperty("--table-cell-pad-x", `${padX}px`);
+
+  if (tableViewMode !== "full") return;
+
+  const avail = Math.max(100, wrap.clientWidth - 4);
+  const naturalW = table.scrollWidth;
+  if (naturalW <= avail) return;
+
+  const ratio = Math.min(1, (avail / naturalW) * 0.98);
+  fontRem = Math.max(0.46, +(baseFont * ratio).toFixed(3));
+  padX = Math.max(1, Math.floor(basePad * ratio));
+  document.documentElement.style.setProperty("--table-font-size", `${fontRem}rem`);
+  document.documentElement.style.setProperty("--table-cell-pad-x", `${padX}px`);
+
+  let guard = 0;
+  while (table.scrollWidth > avail && guard < 36) {
+    if (padX > 0) {
+      padX--;
+    } else if (fontRem > 0.42) {
+      fontRem = +(fontRem - 0.02).toFixed(3);
+    } else {
+      break;
+    }
+    document.documentElement.style.setProperty("--table-font-size", `${fontRem}rem`);
+    document.documentElement.style.setProperty("--table-cell-pad-x", `${padX}px`);
+    guard++;
+  }
+}
+
+function clampTableWidthToVizMin() {
+  if (tableViewMode === "min" || tableViewMode === "full" || window.innerWidth <= 960) return;
+  const container = document.getElementById("mainContainer");
+  if (!container) return;
+  const r = container.getBoundingClientRect();
+  const codeW = isCodeHidden() ? 0 : (document.getElementById("codePanel")?.getBoundingClientRect().width || 0);
+  const resizersW = isCodeHidden() ? 7 : 14;
+  const vizMin = computeVizMinWidth();
+  const maxTableW = Math.max(140, r.width - codeW - resizersW - vizMin);
+
+  const outputPanel = document.getElementById("outputPanel");
+  const curW = outputPanel ? outputPanel.getBoundingClientRect().width : 230;
+  if (curW > maxTableW) {
+    document.documentElement.style.setProperty("--table-col-width", `${maxTableW}px`);
+  }
+}
+
+function recordTraceRow(changes, vars) {
+  const row = { varChanges: {}, arrChanges: {} };
+  const map = { i: vars.i, j: vars.j, k: vars.k, "λ": vars.l };
+  for (const key of getVarKeysForMode()) {
+    const raw = map[key];
+    const val = (raw !== undefined && raw !== null && raw !== -1) ? String(raw) : "";
+    if (val !== "" && lastRecorded[`v_${key}`] !== val) {
+      row.varChanges[key] = val;
+      lastRecorded[`v_${key}`] = val;
+    }
+  }
+  for (const [key, val] of Object.entries(changes || {})) {
+    row.arrChanges[key] = val;
+    lastRecorded[key] = val;
+  }
+  if (Object.keys(row.varChanges).length || Object.keys(row.arrChanges).length) traceRows.push(row);
+}
+
+function updateValueTable() {
+  const wrap = document.getElementById("valueTableWrap");
+  if (!wrap) return;
+  const cols = getTableColumns();
+  const th = "<tr>" + cols.map(c => `<th class="${c.type === "var" ? "var-col-head" : ""}">${c.label}</th>`).join("") + "</tr>";
+  const rows = traceRows.length ? traceRows : [{ varChanges: {}, arrChanges: {} }];
+  const body = rows.map(r => "<tr>" + cols.map(c => {
+    if (c.type === "var") {
+      const v = r.varChanges[c.key];
+      return v !== undefined ? `<td class="var-cell">${v}</td>` : `<td></td>`;
+    }
+    const key = `${c.arr}_${c.idx}`;
+    const v = r.arrChanges[key];
+    const cls = c.arr === "A" ? "val-cell-A" : (c.arr === "B" ? "val-cell-B" : "val-cell-G");
+    return v !== undefined ? `<td class="${cls}">${v}</td>` : `<td></td>`;
+  }).join("") + "</tr>").join("");
+  wrap.innerHTML = `<table class="value-table"><thead>${th}</thead><tbody>${body}</tbody></table>`;
+  fitValueTableToPanel();
+  wrap.scrollTop = wrap.scrollHeight;
+}
+
+function setTableViewMode(mode, keepCustomWidth = false) {
+  const prevMode = tableViewMode;
+  tableViewMode = mode;
+  const container = document.getElementById("mainContainer");
+  const outputPanel = document.getElementById("outputPanel");
+
+  if (prevMode === "compact" && mode !== "compact" && outputPanel && !keepCustomWidth) {
+    const w = outputPanel.getBoundingClientRect().width;
+    if (w > 60) savedTableWidthPx = w;
+  }
+
+  container.classList.toggle("table-minimized", mode === "min");
+  container.classList.toggle("full-table-mode", mode === "full");
+
+  document.getElementById("btnTableMin")?.classList.toggle("active-mode", mode === "min");
+  document.getElementById("btnTableCompact")?.classList.toggle("active-mode", mode === "compact");
+  document.getElementById("btnTableFull")?.classList.toggle("active-mode", mode === "full");
+
+  if (mode === "min") {
+    requestAnimationFrame(() => { fitCellsToViz(); updatePointers(lastPtrState); });
+    return;
+  }
+
+  if (mode === "full") {
+    updateValueTable();
+    requestAnimationFrame(() => {
+      fitCellsToViz();
+      fitValueTableToPanel();
+      updatePointers(lastPtrState);
+    });
+  } else {
+    if (!keepCustomWidth) {
+      document.documentElement.style.setProperty("--table-col-width", savedTableWidthPx ? `${savedTableWidthPx}px` : DEFAULT_TABLE_COL_WIDTH);
+      clampTableWidthToVizMin();
+    }
+    requestAnimationFrame(() => { updateValueTable(); fitCellsToViz(); updatePointers(lastPtrState); });
+  }
+}
+
+function getCellOffset(arrName, idx, isV) {
+  const wrap = document.getElementById(`wrap-${arrName}-${idx}`);
+  const first = document.getElementById(`wrap-${arrName}-0`);
+  if (!wrap || !first) return idx * (isV ? 38 : 54);
+  const r0 = first.getBoundingClientRect(), ri = wrap.getBoundingClientRect();
+  return isV ? (ri.top - r0.top) : (ri.left - r0.left);
+}
+
+function placePointerGroup(items, arrName, isV) {
+  const track = document.getElementById(`ptr-track-${arrName}`);
+  const byIdx = {};
+  for (const item of items) {
+    if (!item.el) continue;
+    const len = arrName === "Α" ? dataset.N : (arrName === "Β" ? dataset.M : dataset.N + dataset.M);
+    if (item.idx < 0 || item.idx >= len) {
+      item.el.classList.remove("visible");
+      item.el.style.transform = "";
+      continue;
+    }
+    if (!byIdx[item.idx]) byIdx[item.idx] = [];
+    byIdx[item.idx].push(item);
+  }
+
+  for (const [idxStr, group] of Object.entries(byIdx)) {
+    const idx = Number(idxStr);
+    const baseOff = getCellOffset(arrName, idx, isV);
+    const count = group.length;
+    const stepShift = isV ? 12 : 16;
+
+    if (isV && track) {
+      const len = arrName === "Α" ? dataset.N : (arrName === "Β" ? dataset.M : dataset.N + dataset.M);
+      const lastWrapper = document.getElementById(`wrap-${arrName}-${len - 1}`);
+      const firstWrapper = document.getElementById(`wrap-${arrName}-0`);
+      if (lastWrapper && firstWrapper) {
+        track.style.height = `${lastWrapper.getBoundingClientRect().bottom - firstWrapper.getBoundingClientRect().top}px`;
+      }
+    }
+
+    group.forEach((item, order) => {
+      const shift = count > 1 ? (order - (count - 1) / 2) * stepShift : 0;
+      if (isV) {
+        item.el.style.top = `${baseOff}px`;
+        item.el.style.left = "0px";
+        item.el.style.transform = shift !== 0 ? `translateY(${shift}px)` : "";
+      } else {
+        item.el.style.left = `${baseOff}px`;
+        item.el.style.top = "0px";
+        item.el.style.transform = shift !== 0 ? `translateX(${shift}px)` : "";
+      }
+      item.el.classList.add("visible");
+    });
+  }
+}
+
+function updatePointers(p) {
+  lastPtrState = {
+    i: p.i ?? -1,
+    j: p.j ?? -1,
+    k: p.k ?? -1,
+    l: p.l ?? -1,
+    iG: p.iG ?? -1,
+    jG: p.jG ?? -1
+  };
+  const isV = arrayOrientation === "vertical";
+  const elIA = document.getElementById("ptr-i-A"), elIG = document.getElementById("ptr-i-G");
+  const elJB = document.getElementById("ptr-j-B"), elJG = document.getElementById("ptr-j-G");
+  const elK = document.getElementById("ptr-k"), elL = document.getElementById("ptr-l");
+
+  elIA?.classList.remove("visible");
+  elIG?.classList.remove("visible");
+  elJB?.classList.remove("visible");
+  elJG?.classList.remove("visible");
+
+  placePointerGroup([{ el: elIA, idx: lastPtrState.i }], "Α", isV);
+  placePointerGroup([{ el: elJB, idx: lastPtrState.j }], "Β", isV);
+
+  const gItems = [
+    { el: elIG, idx: lastPtrState.iG },
+    { el: elJG, idx: lastPtrState.jG },
+    { el: elK, idx: lastPtrState.k },
+    { el: elL, idx: lastPtrState.l }
+  ];
+  placePointerGroup(gItems, "Γ", isV);
+}
+
+function calcSteps() {
+  steps = [];
+  const algo = getEffectiveAlgoMode();
+  const N = dataset.N, M = dataset.M;
+  const gIsAsc = orderConfig.g === "asc";
+  const cmpSym = gIsAsc ? "<" : ">";
+
+  if (algo === 1) {
+    const A = dataset.A_unsorted, B = dataset.B_unsorted;
+    for (let i = 0; i < N; i++) {
+      steps.push({ line: 2, put: { srcArr: "A", srcIdx: i, dstIdx: i, val: A[i] }, vars: { i: i + 1, j: -1 }, ptr: { i, j: -1, k: -1, l: -1, iG: i, jG: -1 }, msg: `Γ[${i + 1}] ← Α[${i + 1}] (${A[i]})` });
+    }
+    for (let j = 0; j < M; j++) {
+      steps.push({ line: 7, put: { srcArr: "B", srcIdx: j, dstIdx: N + j, val: B[j] }, vars: { i: N, j: j + 1 }, ptr: { i: -1, j, k: -1, l: -1, iG: -1, jG: N + j }, msg: `Γ[${N + j + 1}] ← Β[${j + 1}] (${B[j]})` });
+    }
+    steps.push({ line: 8, allSortedG: true, vars: { i: -1, j: -1 }, ptr: { i: -1, j: -1, k: -1, l: -1, iG: -1, jG: -1 }, msg: "✅ Η συγχώνευση των πινάκων Α και Β στον Γ ολοκληρώθηκε!" });
+    return;
+  }
+
+  const A = getOrderedA(), B = getOrderedB();
+  const iFromStart = orderConfig.a === orderConfig.g;
+  const jFromStart = orderConfig.b === orderConfig.g;
+  const di = iFromStart ? 1 : -1;
+  const dj = jFromStart ? 1 : -1;
+  let i = iFromStart ? 0 : N - 1;
+  let j = jFromStart ? 0 : M - 1;
+  let k = 0;
+
+  const hasI = () => iFromStart ? i < N : i >= 0;
+  const hasJ = () => jFromStart ? j < M : j >= 0;
+
+  if (algo === 2) {
+    steps.push({ line: 3, vars: { i: i + 1, j: j + 1, k: 1, l: -1 }, ptr: { i, j, k: 0, l: -1 }, msg: `Αρχικοποίηση δεικτών: i ← ${i + 1}, j ← ${j + 1}, k ← 1` });
+    while (hasI() && hasJ()) {
+      steps.push({ line: 7, cmpAB: [i, j], vars: { i: i + 1, j: j + 1, k: k + 1, l: -1 }, ptr: { i, j, k, l: -1 }, msg: `Σύγκριση Α[${i + 1}](${A[i]}) ${cmpSym} Β[${j + 1}](${B[j]})` });
+      const takeA = gIsAsc ? A[i] < B[j] : A[i] > B[j];
+      if (takeA) {
+        const ni = i + di;
+        steps.push({ line: 8, put: { srcArr: "A", srcIdx: i, dstIdx: k, val: A[i] }, vars: { i: ni + 1, j: j + 1, k: k + 2, l: -1 }, ptr: { i: ni, j, k: k + 1, l: -1 }, msg: `Γ[${k + 1}] ← Α[${i + 1}] (${A[i]}), i ← ${ni + 1}, k ← ${k + 2}` });
+        i = ni;
+      } else {
+        const nj = j + dj;
+        steps.push({ line: 11, put: { srcArr: "B", srcIdx: j, dstIdx: k, val: B[j] }, vars: { i: i + 1, j: nj + 1, k: k + 2, l: -1 }, ptr: { i, j: nj, k: k + 1, l: -1 }, msg: `Γ[${k + 1}] ← Β[${j + 1}] (${B[j]}), j ← ${nj + 1}, k ← ${k + 2}` });
+        j = nj;
+      }
+      k++;
+    }
+    if (hasI()) {
+      steps.push({ line: 18, vars: { i: i + 1, j: j + 1, k: k + 1, l: -1 }, ptr: { i, j: -1, k, l: -1 }, msg: `Δεν εξαντλήθηκε ο Α: μεταφορά υπολοίπων του Α με ΓΙΑ λ ΑΠΟ ${k + 1} ΜΕΧΡΙ ${N + M}` });
+      for (let l = k; l < N + M; l++) {
+        const ni = i + di;
+        steps.push({ line: 21, put: { srcArr: "A", srcIdx: i, dstIdx: l, val: A[i] }, vars: { i: ni + 1, j: j + 1, k: k + 1, l: l + 1 }, ptr: { i: ni, j: -1, k: -1, l }, msg: `Γ[${l + 1}] ← Α[${i + 1}] (${A[i]}), i ← ${ni + 1}` });
+        i = ni;
+      }
+    } else {
+      steps.push({ line: 24, vars: { i: i + 1, j: j + 1, k: k + 1, l: -1 }, ptr: { i: -1, j, k, l: -1 }, msg: `Εξαντλήθηκε ο Α: μεταφορά υπολοίπων του Β με ΓΙΑ λ ΑΠΟ ${k + 1} ΜΕΧΡΙ ${N + M}` });
+      for (let l = k; l < N + M; l++) {
+        const nj = j + dj;
+        steps.push({ line: 27, put: { srcArr: "B", srcIdx: j, dstIdx: l, val: B[j] }, vars: { i: i + 1, j: nj + 1, k: k + 1, l: l + 1 }, ptr: { i: -1, j: nj, k: -1, l }, msg: `Γ[${l + 1}] ← Β[${j + 1}] (${B[j]}), j ← ${nj + 1}` });
+        j = nj;
+      }
+    }
+    steps.push({ line: 30, allSortedG: true, vars: { i: -1, j: -1, k: -1, l: -1 }, ptr: { i: -1, j: -1, k: -1, l: -1 }, msg: "✅ Η συγχώνευση ολοκληρώθηκε!" });
+    return;
+  }
+
+  steps.push({ line: 3, vars: { i: i + 1, j: j + 1, k: 1 }, ptr: { i, j, k: 0, l: -1 }, msg: `Αρχικοποίηση δεικτών: i ← ${i + 1}, j ← ${j + 1}, k ← 1` });
+  while (hasI() && hasJ()) {
+    steps.push({ line: 7, cmpAB: [i, j], vars: { i: i + 1, j: j + 1, k: k + 1 }, ptr: { i, j, k, l: -1 }, msg: `Σύγκριση Α[${i + 1}](${A[i]}) ${cmpSym} Β[${j + 1}](${B[j]})` });
+    const takeA = gIsAsc ? A[i] < B[j] : A[i] > B[j];
+    if (takeA) {
+      const ni = i + di;
+      steps.push({ line: 8, put: { srcArr: "A", srcIdx: i, dstIdx: k, val: A[i] }, vars: { i: ni + 1, j: j + 1, k: k + 2 }, ptr: { i: ni, j, k: k + 1, l: -1 }, msg: `Γ[${k + 1}] ← Α[${i + 1}] (${A[i]}), i ← ${ni + 1}, k ← ${k + 2}` });
+      i = ni;
+    } else {
+      const nj = j + dj;
+      steps.push({ line: 11, put: { srcArr: "B", srcIdx: j, dstIdx: k, val: B[j] }, vars: { i: i + 1, j: nj + 1, k: k + 2 }, ptr: { i, j: nj, k: k + 1, l: -1 }, msg: `Γ[${k + 1}] ← Β[${j + 1}] (${B[j]}), j ← ${nj + 1}, k ← ${k + 2}` });
+      j = nj;
+    }
+    k++;
+  }
+  while (hasI()) {
+    const ni = i + di;
+    steps.push({ line: 19, put: { srcArr: "A", srcIdx: i, dstIdx: k, val: A[i] }, vars: { i: ni + 1, j: j + 1, k: k + 2 }, ptr: { i: ni, j: -1, k: k + 1, l: -1 }, msg: `2ο στάδιο: Γ[${k + 1}] ← Α[${i + 1}] (${A[i]}), i ← ${ni + 1}, k ← ${k + 2}` });
+    i = ni; k++;
+  }
+  while (hasJ()) {
+    const nj = j + dj;
+    steps.push({ line: 26, put: { srcArr: "B", srcIdx: j, dstIdx: k, val: B[j] }, vars: { i: i + 1, j: nj + 1, k: k + 2 }, ptr: { i: -1, j: nj, k: k + 1, l: -1 }, msg: `3ο στάδιο: Γ[${k + 1}] ← Β[${j + 1}] (${B[j]}), j ← ${nj + 1}, k ← ${k + 2}` });
+    j = nj; k++;
+  }
+  steps.push({ line: 29, allSortedG: true, vars: { i: -1, j: -1, k: -1 }, ptr: { i: -1, j: -1, k: -1, l: -1 }, msg: "✅ Η συγχώνευση ολοκληρώθηκε!" });
+}
+
+function captureSnapshot(vars) {
+  return {
+    state: { A: STATE.A.map(x => ({ ...x })), B: STATE.B.map(x => ({ ...x })), G: STATE.G.map(x => ({ ...x })) },
+    trace: traceRows.map(r => ({ varChanges: { ...r.varChanges }, arrChanges: { ...r.arrChanges } })),
+    lastRecorded: { ...lastRecorded },
+    vars: { ...vars },
+    ptr: { ...lastPtrState },
+    narrative: document.getElementById("narrativeBox").innerText,
+    hasStepMsg: document.getElementById("mainContainer").classList.contains("has-step-msg")
+  };
+}
+
+function restoreSnapshot(s) {
+  if (!s) return;
+  STATE = { A: s.state.A.map(x => ({ ...x })), B: s.state.B.map(x => ({ ...x })), G: s.state.G.map(x => ({ ...x })) };
+  traceRows = s.trace.map(r => ({ varChanges: { ...r.varChanges }, arrChanges: { ...r.arrChanges } }));
+  lastRecorded = { ...s.lastRecorded };
+  lastPtrState = { ...s.ptr };
+  applyStateToDom();
+  document.getElementById("narrativeBox").innerText = s.narrative;
+  document.getElementById("mainContainer").classList.toggle("has-step-msg", s.hasStepMsg);
+}
+
+function updateNavButtons() {
+  if (currentMode === 4) {
+    document.getElementById("btnPrev").disabled = true;
+    document.getElementById("btnStep").disabled = true;
+    return;
+  }
+  document.getElementById("btnPrev").disabled = stepIdx < 0;
+  document.getElementById("btnStep").disabled = steps.length > 0 && stepIdx >= steps.length - 1;
+}
+
+function runStep(s) {
+  document.querySelectorAll(".code-line.active, .comparing").forEach(e => e.classList.remove("active", "comparing"));
+  if (currentMode !== 4 && s.line >= 0) document.getElementById(`line-${s.line}`)?.classList.add("active");
+  if (s.msg) { document.getElementById("mainContainer").classList.add("has-step-msg"); document.getElementById("narrativeBox").innerText = s.msg; }
+  const changes = {};
+  if (s.cmpAB) {
+    document.getElementById(`c-Α-${s.cmpAB[0]}`)?.classList.add("comparing");
+    document.getElementById(`c-Β-${s.cmpAB[1]}`)?.classList.add("comparing");
+  }
+  if (s.cmpG) {
+    document.getElementById(`c-Γ-${s.cmpG[0]}`)?.classList.add("comparing");
+    document.getElementById(`c-Γ-${s.cmpG[1]}`)?.classList.add("comparing");
+  }
+  if (s.put) {
+    if (s.put.srcArr === "A") { STATE.A[s.put.srcIdx].consumed = true; changes[`A_${s.put.srcIdx}`] = s.put.val; }
+    else { STATE.B[s.put.srcIdx].consumed = true; changes[`B_${s.put.srcIdx}`] = s.put.val; }
+    STATE.G[s.put.dstIdx] = { val: s.put.val, sorted: false };
+    changes[`G_${s.put.dstIdx}`] = s.put.val;
+    document.getElementById(`c-Γ-${s.put.dstIdx}`)?.classList.add("comparing");
+  }
+  if (s.allSortedG) {
+    for (let u = 0; u < STATE.G.length; u++) STATE.G[u].sorted = true;
+  }
+  recordTraceRow(changes, s.vars || {});
+  applyStateToDom();
+  updatePointers(s.ptr || {});
+  stepSnapshots[stepIdx] = captureSnapshot(s.vars || {});
+  updateNavButtons();
+  if (isPlaying) timer = setTimeout(step, speed);
+}
+
+function step() {
+  if (stepIdx === -1 && steps.length === 0) calcSteps();
+  if (stepIdx >= steps.length - 1) { isPlaying = false; setPlayButtonState(false); updateNavButtons(); return; }
+  stepIdx++; runStep(steps[stepIdx]);
+}
+function stepBack() {
+  if (stepIdx < 0) return;
+  isPlaying = false; clearTimeout(timer); setPlayButtonState(false);
+  stepIdx--;
+  document.querySelectorAll(".code-line.active, .comparing").forEach(e => e.classList.remove("active", "comparing"));
+  if (stepIdx < 0) { restoreSnapshot(initialSnapshot); updatePointers({}); updateNavButtons(); return; }
+  restoreSnapshot(stepSnapshots[stepIdx]);
+  updatePointers(steps[stepIdx].ptr || {});
+  updateNavButtons();
+}
+function play() {
+  if (!isPlaying) { isPlaying = true; setPlayButtonState(true); if (stepIdx === -1) calcSteps(); step(); }
+  else { isPlaying = false; clearTimeout(timer); setPlayButtonState(false); updateNavButtons(); }
+}
+function updateSpeed() { speed = 1550 - document.getElementById("speedSlider").value; }
+
+function syncTabClasses() { document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", Number(t.dataset.mode) === currentMode)); }
+function applyModeTheme() {
+  const t = MODE_THEMES[currentMode] || MODE_THEMES[1];
+  const narr = document.getElementById("narrativeBox");
+  const box = document.getElementById("scenarioBox");
+  const title = document.getElementById("scenarioTitle");
+  const banner = document.getElementById("hiddenScenarioBanner");
+
+  narr.style.borderLeftColor = t.accent;
+  narr.style.background = t.narrBg;
+
+  box.style.background = t.bg;
+  box.style.borderColor = t.border;
+  box.style.borderLeftColor = t.accent;
+  box.style.color = t.text;
+
+  if (title) title.style.color = t.title;
+
+  banner.style.background = t.bg;
+  banner.style.borderColor = t.border;
+  banner.style.borderLeftColor = t.accent;
+  banner.style.color = t.text;
+}
+function updateScenarioBox() {
+  if (currentMode === 4) {
+    const stmt = buildPanelladikesMergeStatement();
+    document.getElementById("scenarioTitle").innerText = "";
+    document.getElementById("scenarioText").innerText = stmt;
+    document.getElementById("hiddenScenarioBanner").innerHTML = `<div>${escHtml(stmt)}</div>`;
+    requestAnimationFrame(fitExerciseCode);
+    return;
+  }
+  const cfg = getScenarioConfig(currentMode);
+  const label = `Σενάριο ${currentMode} — ${MODE_TITLES[currentMode]}`;
+  document.getElementById("scenarioTitle").innerText = label;
+  document.getElementById("scenarioText").innerText = cfg.statement;
+  document.getElementById("hiddenScenarioBanner").innerHTML = `<div class="hidden-scenario-title">${label}</div><div>${cfg.statement}</div>`;
+}
+
+function generateNewData() {
+  const N = 2 + Math.floor(Math.random() * 5);
+  const M = 2 + Math.floor(Math.random() * 5);
+  const genUnsorted = (len) => {
+    const set = new Set();
+    while (set.size < len) set.add(5 + Math.floor(Math.random() * 90));
+    return Array.from(set);
+  };
+  const A_unsorted = genUnsorted(N);
+  const B_unsorted = genUnsorted(M);
+  dataset = {
+    N,
+    M,
+    A_unsorted,
+    B_unsorted,
+    A_sorted_asc: [...A_unsorted].sort((a, b) => a - b),
+    A_sorted_desc: [...A_unsorted].sort((a, b) => b - a),
+    B_sorted_asc: [...B_unsorted].sort((a, b) => a - b),
+    B_sorted_desc: [...B_unsorted].sort((a, b) => b - a)
+  };
+  steps = []; stepSnapshots = []; initialSnapshot = null;
+  updateScenarioBox(); renderCode(); renderArrays(); resetSim();
+  if (tableViewMode === "full") setTableViewMode("full");
+}
+
+function applyDataWithOrder(aDir, bDir, gDir) {
+  orderConfig = { a: aDir, b: bDir, g: gDir };
+  lastComboKey = `${aDir}-${bDir}-${gDir}`;
+  generateNewData();
+}
+
+function applyRandomOrderAndData() {
+  if (currentMode === 4) {
+    createNewExercise();
+    return;
+  }
+  const candidates = ORDER_COMBOS.filter(c => `${c[0]}-${c[1]}-${c[2]}` !== lastComboKey);
+  const pool = candidates.length ? candidates : ORDER_COMBOS;
+  const combo = pool[Math.floor(Math.random() * pool.length)];
+  applyDataWithOrder(combo[0], combo[1], combo[2]);
+}
+
+function resetSim() {
+  isPlaying = false; clearTimeout(timer); stepIdx = -1; stepSnapshots = [];
+  traceRows = []; lastRecorded = {};
+  lastPtrState = { i: -1, j: -1, k: -1, l: -1, iG: -1, jG: -1 };
+  const algo = getEffectiveAlgoMode();
+  const hasOrder = orderConfig.a !== "none" && orderConfig.b !== "none";
+  const srcA = (algo === 1 || !hasOrder) ? dataset.A_unsorted : getOrderedA();
+  const srcB = (algo === 1 || !hasOrder) ? dataset.B_unsorted : getOrderedB();
+  STATE = {
+    A: srcA.map(val => ({ val, consumed: false })),
+    B: srcB.map(val => ({ val, consumed: false })),
+    G: Array.from({ length: dataset.N + dataset.M }, () => ({ val: "", sorted: false }))
+  };
+  document.getElementById("mainContainer").classList.remove("has-step-msg");
+  document.getElementById("narrativeBox").innerText = getIdleNarrativeText();
+  setPlayButtonState(false);
+  document.querySelectorAll(".code-line.active, .comparing").forEach(e => e.classList.remove("active", "comparing"));
+  applyStateToDom();
+  fitCellsToViz();
+  updatePointers({});
+  initialSnapshot = captureSnapshot({});
+  updateNavButtons();
+}
+
+function switchMode(m) {
+  isPlaying = false; clearTimeout(timer); setPlayButtonState(false);
+  currentMode = m;
+  const mc = document.getElementById("mainContainer");
+
+  if (m === 4) {
+    exerciseScenario = 1 + Math.floor(Math.random() * 3);
+    generateExerciseSpec();
+    orderConfig = { ...exerciseSpec.order };
+    exerciseRevealed = false;
+    mc.classList.add("exercise-fullscreen");
+  } else {
+    mc.classList.remove("exercise-fullscreen");
+    if (m !== 1 && (orderConfig.a === "none" || orderConfig.b === "none" || orderConfig.g === "none")) {
+      orderConfig = { a: "asc", b: "asc", g: "asc" };
+      lastComboKey = "asc-asc-asc";
+    }
+  }
+
+  syncHeaderControlsForMode();
+  syncTabClasses();
+  applyModeTheme();
+  updateScenarioBox();
+  steps = []; stepSnapshots = []; initialSnapshot = null;
+  renderCode(); renderArrays(); resetSim();
+  if (m !== 4 && tableViewMode === "full") setTableViewMode("full");
+}
+
+function updateCodeButtonIcon(hidden) {
+  const btn = document.getElementById("btnCode");
+  if (!btn) return;
+  const label = hidden ? "Εμφάνιση Κώδικα" : "Απόκρυψη Κώδικα";
+  btn.innerHTML = hidden ? SVG_EYE_OFF : SVG_EYE_OPEN;
+  btn.title = label;
+  btn.setAttribute("aria-label", label);
+}
+
+function toggleCode() {
+  const cp = document.getElementById("codePanel"), mc = document.getElementById("mainContainer");
+  const ih = cp.classList.toggle("hidden");
+  mc.classList.toggle("code-hidden", ih);
+  updateCodeButtonIcon(ih);
+  if (ih) {
+    if (tableViewMode !== "min") setTableViewMode("full");
+  } else if (tableViewMode === "full") {
+    setTableViewMode("compact");
+  }
+  updateZoomLabel();
+  requestAnimationFrame(() => { fitCellsToViz(); clampTableWidthToVizMin(); updateValueTable(); updatePointers(lastPtrState); });
+}
+
+function getPrintTitle(customTitle = "") {
+  return customTitle || (document.querySelector(".header-title h1")?.textContent || document.title || "Εκτύπωση").trim();
+}
+
+function buildPrintPageHeader(customTitle = "") {
+  return `
+    <div class="print-page-header">
+      <h2 class="print-doc-title">${escHtml(getPrintTitle(customTitle))}</h2>
+    </div>
+  `;
+}
+
+function measureAndScalePrintPage(cardsHtml, pageTitle, itemsPerPage = 6) {
+  const measureBox = document.getElementById("printMeasureBox");
+  const maxA4BodyPx = 278 * 3.7795;
+  const chunks = [];
+  for (let i = 0; i < cardsHtml.length; i += itemsPerPage) {
+    const slice = cardsHtml.slice(i, i + itemsPerPage).filter(Boolean);
+    if (slice.length) chunks.push(slice);
+  }
+  let maxNaturalH = 0;
+  document.documentElement.style.setProperty("--print-scale", "1");
+  measureBox.style.width = "200mm"; measureBox.style.visibility = "hidden"; measureBox.style.display = "block";
+  chunks.forEach(chunk => {
+    const half = Math.ceil(chunk.length / 2);
+    measureBox.innerHTML = `<div class="print-page">${buildPrintPageHeader(pageTitle)}<div class="print-columns"><div class="print-col">${chunk.slice(0, half).join("")}</div><div class="print-col">${chunk.slice(half).join("")}</div></div><div class="print-page-footer">(Σελ. 1/2)</div></div>`;
+    const cols = measureBox.querySelectorAll(".print-col");
+    const headerH = measureBox.querySelector(".print-page-header")?.getBoundingClientRect().height || 26;
+    const footerH = measureBox.querySelector(".print-page-footer")?.getBoundingClientRect().height || 20;
+    const colH = Math.max(cols[0]?.getBoundingClientRect().height || 0, cols[1]?.getBoundingClientRect().height || 0);
+    maxNaturalH = Math.max(maxNaturalH, headerH + colH + footerH);
+  });
+  measureBox.style.display = "none"; measureBox.innerHTML = "";
+  const scale = maxNaturalH > maxA4BodyPx ? Math.max(0.38, +((maxA4BodyPx / maxNaturalH) * 0.96).toFixed(3)) : 1;
+  document.documentElement.style.setProperty("--print-scale", String(scale));
+  return chunks.map((chunk, i) => {
+    const half = Math.ceil(chunk.length / 2);
+    const hasNext = i < chunks.length - 1;
+    const footerHtml = chunks.length > 1 ? `<div class="print-page-footer">(Σελ. ${i + 1}/${chunks.length})</div>` : "";
+    return `<div class="print-page${hasNext ? " has-next-page" : ""}">${buildPrintPageHeader(pageTitle)}<div class="print-columns"><div class="print-col">${chunk.slice(0, half).join("")}</div><div class="print-col">${chunk.slice(half).join("")}</div></div>${footerHtml}</div>`;
+  });
+}
+
+function pruneEmptyPrintPages(sheet) {
+  if (!sheet) return;
+  const pages = Array.from(sheet.querySelectorAll(".print-page")).filter(page => {
+    const hasContent = page.querySelectorAll(".print-solution-card, .print-answer-item").length > 0;
+    if (!hasContent) { page.remove(); return false; }
+    return true;
+  });
+  pages.forEach((page, idx) => {
+    page.classList.toggle("has-next-page", idx < pages.length - 1);
+  });
+}
+
+function triggerPrintClean(sheet) {
+  pruneEmptyPrintPages(sheet);
+  const cleanup = () => { if (sheet) sheet.innerHTML = ""; window.removeEventListener("afterprint", cleanup); };
+  window.addEventListener("afterprint", cleanup);
+  window.print();
+}
+
+function printAllSolutions() {
+  if (isPlaying) { isPlaying = false; clearTimeout(timer); setPlayButtonState(false); }
+  const sheet = document.getElementById("printSheet");
+
+  if (currentMode === 4) {
+    const generated = Array.from({ length: 8 }, (_, idx) =>
+      buildPrintableExerciseCard(idx + 1, 1 + Math.floor(Math.random() * 3), pickRandomExerciseSpec())
+    );
+    const pagesHtml = measureAndScalePrintPage(
+      generated.map(g => g.cardHtml),
+      "Ασκήσεις Συμπλήρωσης Κενών — Συγχώνευση Μονοδιάστατων Πινάκων (8 Σενάρια)",
+      4
+    );
+    const answerItems = generated.filter(g => g.answersText);
+    const answerKeyHtml = answerItems.length
+      ? `<div class="print-page" style="break-before:page;page-break-before:always;">${buildPrintPageHeader("Κλειδί Απαντήσεων — 8 Ασκήσεις Συμπλήρωσης Κενών")}<div class="print-answer-key"><h3>Απαντήσεις Ασκήσεων</h3>${answerItems.map(g => `<div class="print-answer-item">${g.answersText}</div>`).join("")}</div></div>`
+      : "";
+    sheet.innerHTML = pagesHtml.join("") + answerKeyHtml;
+    triggerPrintClean(sheet);
+    return;
+  }
+
+  const measureBox = document.getElementById("printMeasureBox");
+
+  const cardHtmlList = MODES.map((m) => {
+    const cfg = getScenarioConfig(m);
+    const codeText = cfg.lines.map(stripHtml).join("\n");
+    return `
+      <div class="print-solution-card" data-mode="${m}">
+        <div class="print-solution-header">${escHtml(MODE_TITLES[m])}</div>
+        <div class="print-scenario"><strong>Εκφώνηση:</strong> ${escHtml(cfg.statement)}</div>
+        <pre class="print-code">${escHtml(codeText)}</pre>
+      </div>
+    `;
+  });
+
+  const colLeft = [cardHtmlList[0], cardHtmlList[1]].filter(Boolean);
+  const colRight = [cardHtmlList[2]].filter(Boolean);
+
+  document.documentElement.style.setProperty("--print-scale", "1");
+  measureBox.style.width = "200mm";
+  measureBox.style.visibility = "hidden";
+  measureBox.style.display = "block";
+  measureBox.innerHTML = `
+    <div class="print-page">
+      ${buildPrintPageHeader()}
+      <div class="print-columns">
+        <div class="print-col">${colLeft.join("")}</div>
+        <div class="print-col">${colRight.join("")}</div>
+      </div>
+    </div>
+  `;
+
+  const cols = measureBox.querySelectorAll(".print-col");
+  const headerH = measureBox.querySelector(".print-page-header")?.getBoundingClientRect().height || 26;
+  const maxColH = Math.max(
+    cols[0]?.getBoundingClientRect().height || 0,
+    cols[1]?.getBoundingClientRect().height || 0
+  );
+  const naturalHeight = headerH + maxColH;
+  const maxA4BodyPx = 280 * 3.7795;
+
+  let scale = 1;
+  if (naturalHeight > maxA4BodyPx) {
+    scale = Math.max(0.55, +((maxA4BodyPx / naturalHeight) * 0.99).toFixed(3));
+  }
+  document.documentElement.style.setProperty("--print-scale", String(scale));
+
+  const scaledHeight = naturalHeight * scale;
+  const totalPages = scaledHeight > maxA4BodyPx ? 2 : 1;
+
+  measureBox.style.display = "none";
+  measureBox.innerHTML = "";
+
+  const pages = totalPages === 1
+    ? [{ left: colLeft, right: colRight }]
+    : [
+        { left: colLeft, right: [] },
+        { left: colRight, right: [] }
+      ];
+
+  sheet.innerHTML = pages.map((p, idx) => {
+    const footerHtml = totalPages > 1
+      ? `<div class="print-page-footer">(Σελ. ${idx + 1}/${totalPages})</div>`
+      : "";
+    return `
+      <div class="print-page${idx < pages.length - 1 ? " has-next-page" : ""}">
+        ${buildPrintPageHeader()}
+        <div class="print-columns">
+          <div class="print-col">${p.left.join("")}</div>
+          <div class="print-col">${p.right.join("")}</div>
+        </div>
+        ${footerHtml}
+      </div>
+    `;
+  }).join("");
+
+  triggerPrintClean(sheet);
+}
+
+function setupResizers() {
+  const container = document.getElementById("mainContainer");
+  const resizerCode = document.getElementById("resizerCode");
+  const resizerTable = document.getElementById("resizerTable");
+  let dragStartTableW = 0;
+
+  function attachDrag(resizer, onStart, onMove) {
+    if (!resizer) return;
+    resizer.addEventListener("pointerdown", (e) => {
+      if (window.innerWidth <= 960) return;
+      e.preventDefault();
+      if (onStart) onStart();
+      resizer.classList.add("dragging");
+      resizer.setPointerCapture(e.pointerId);
+      const moveHandler = (ev) => onMove(ev.clientX);
+      const upHandler = () => {
+        resizer.classList.remove("dragging");
+        resizer.removeEventListener("pointermove", moveHandler);
+        resizer.removeEventListener("pointerup", upHandler);
+        resizer.removeEventListener("pointercancel", upHandler);
+        fitCellsToViz(); clampTableWidthToVizMin(); updateValueTable(); updatePointers(lastPtrState);
+      };
+      resizer.addEventListener("pointermove", moveHandler);
+      resizer.addEventListener("pointerup", upHandler);
+      resizer.addEventListener("pointercancel", upHandler);
+    });
+  }
+
+  attachDrag(resizerCode, null, (x) => {
+    if (tableViewMode === "min") return;
+    const r = container.getBoundingClientRect();
+    const tableW = document.getElementById("outputPanel")?.getBoundingClientRect().width || 220;
+    const vizMin = computeVizMinWidth();
+    const maxCodeW = Math.max(190, r.width - tableW - 14 - vizMin);
+    const w = Math.max(190, Math.min(maxCodeW, r.width * 0.45, x - r.left));
+    document.documentElement.style.setProperty("--code-col-width", `${w}px`);
+    fitCellsToViz(); fitValueTableToPanel(); updatePointers(lastPtrState);
+  });
+  resizerCode?.addEventListener("dblclick", () => {
+    document.documentElement.style.setProperty("--code-col-width", DEFAULT_CODE_COL_WIDTH);
+    clampTableWidthToVizMin();
+    fitCellsToViz(); updateValueTable(); updatePointers(lastPtrState);
+  });
+
+  attachDrag(resizerTable, () => {
+    dragStartTableW = document.getElementById("outputPanel")?.getBoundingClientRect().width || 230;
+  }, (x) => {
+    const r = container.getBoundingClientRect();
+    const codeW = isCodeHidden() ? 0 : (document.getElementById("codePanel")?.getBoundingClientRect().width || 0);
+    const resizersW = isCodeHidden() ? 7 : 14;
+    const vizMin = computeVizMinWidth();
+    const maxW = Math.max(140, r.width - codeW - resizersW - vizMin);
+    const targetW = r.right - x;
+
+    if (targetW < 95) {
+      if (tableViewMode !== "min") setTableViewMode("min");
+      return;
+    }
+
+    const w = Math.max(95, Math.min(maxW, targetW));
+    const draggingLeft = w > dragStartTableW + 2;
+
+    if (draggingLeft) {
+      if (tableViewMode !== "full") setTableViewMode("full", true);
+      fitCellsToViz(); fitValueTableToPanel(); updatePointers(lastPtrState);
+      return;
+    }
+
+    if (tableViewMode !== "compact") setTableViewMode("compact", true);
+    savedTableWidthPx = w;
+
+    document.documentElement.style.setProperty("--table-col-width", `${w}px`);
+    fitCellsToViz();
+    updateValueTable();
+    updatePointers(lastPtrState);
+  });
+
+  resizerTable?.addEventListener("dblclick", () => {
+    savedTableWidthPx = null;
+    setTableViewMode("compact");
+  });
+}
+
+function init() {
+  document.documentElement.style.setProperty("--scenario-font-size", `${scenarioFontSizeRem}rem`);
+  updateCodeButtonIcon(false);
+  syncHeaderControlsForMode();
+  updateOrientationButton(); syncTabClasses(); applyModeTheme(); updateScenarioBox();
+  renderCode(); renderArrays(); updateZoomLabel(); resetSim(); setupResizers();
+  setTableViewMode("compact");
+  const onViewportChange = () => {
+    fitCellsToViz();
+    clampTableWidthToVizMin();
+    updateValueTable();
+    updatePointers(lastPtrState);
+    fitExerciseCode();
+  };
+  window.addEventListener("resize", onViewportChange);
+  window.visualViewport?.addEventListener("resize", onViewportChange);
+  if (typeof ResizeObserver !== "undefined") {
+    const ro = new ResizeObserver(onViewportChange);
+    ["app-root", "mainContainer", "codePanel", "codeContainer", "vizPanel"].forEach(id => {
+      const el = document.getElementById(id) || document.querySelector(`.${id}`);
+      if (el) ro.observe(el);
+    });
+  }
+}
+init();
+</script>
+</body>
+</html>
